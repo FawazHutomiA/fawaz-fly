@@ -1,0 +1,71 @@
+"""Agent loop dengan Gemini Interactions API."""
+
+import json
+from datetime import datetime
+
+from schedule import AIRPORTS, DAYS_AHEAD, local_now
+from tools import TOOL_DECLARATIONS
+
+MODEL = "gemini-3.5-flash-lite"
+MAX_STEPS = 6
+FALLBACK = "Maaf, saya belum bisa memproses itu. Coba lagi sebentar lagi ya."
+DAY_NAMES = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+
+
+def system_prompt(now: datetime | None = None) -> str:
+    today = local_now("CGK", now)
+    airports = ", ".join(f"{city} ({code})" for code, (city, _) in AIRPORTS.items())
+    return (
+        "Kamu asisten maskapai fiktif Fawaz Fly. Jawab singkat dan ramah dalam bahasa Indonesia. "
+        "Hanya bahas penerbangan Fawaz Fly. Jadwal, kursi, dan harga hanya boleh dari hasil tool; "
+        "jangan mengarang. Pemesanan, pembayaran, dan perubahan booking belum tersedia: "
+        "katakan terus terang jika diminta. "
+        "Jika asal, tujuan, atau tanggal belum jelas, tanyakan. "
+        f"Hari ini {DAY_NAMES[today.weekday()]}, {today:%Y-%m-%d} pukul {today:%H:%M} WIB. "
+        f"Jadwal tersedia sampai {DAYS_AHEAD} hari ke depan. Waktu penerbangan adalah waktu setempat. "
+        f"Bandara: {airports}."
+    )
+
+
+def create_client():
+    from google import genai  # diimpor di sini agar tes bisa jalan tanpa SDK
+
+    return genai.Client()  # membaca GEMINI_API_KEY dari environment
+
+
+def reply(client, tools, history: list, message: str, trace: list) -> str:
+    """Jalankan agent loop untuk satu pesan. History hanya diperbarui jika berhasil."""
+    pending = history + [{"type": "user_input", "content": [{"type": "text", "text": message}]}]
+    system = system_prompt(tools.now)
+
+    for _ in range(MAX_STEPS):
+        interaction = client.interactions.create(
+            model=MODEL,
+            system_instruction=system,
+            input=pending,
+            tools=TOOL_DECLARATIONS,
+            store=False,
+        )
+        steps = interaction.steps or []
+        pending.extend(s.model_dump(mode="json") for s in steps)  # termasuk step "thought"
+
+        calls = [s for s in steps if s.type == "function_call"]
+        if not calls:
+            if not interaction.output_text:
+                return FALLBACK
+            history[:] = pending
+            return interaction.output_text
+
+        for call in calls:
+            result = tools.run(call.name, call.arguments)
+            trace.append({"tool": call.name, "arguments": call.arguments, "result": result})
+            pending.append(
+                {
+                    "type": "function_result",
+                    "name": call.name,
+                    "call_id": call.id,
+                    "result": [{"type": "text", "text": json.dumps(result)}],
+                }
+            )
+
+    return FALLBACK
