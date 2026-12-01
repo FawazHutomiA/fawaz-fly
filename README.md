@@ -2,10 +2,19 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 1
+## Status: Sprint 2 (lokal)
 
-Cari penerbangan, info kursi, rekomendasi kursi, dan peta kursi (lihat saja) lewat web chat.
-Pemesanan dan pembayaran belum ada.
+Cari penerbangan, info dan rekomendasi kursi, peta kursi interaktif, tahan kursi 10 menit,
+pembayaran **simulasi**, dan kode booking. Deploy belum dilakukan.
+
+Aturan booking:
+
+- Satu sesi punya satu tahanan, maksimal 4 kursi. Tahanan baru mengganti yang lama.
+- Anti double booking dijamin `PRIMARY KEY (flight_id, seat)` dalam satu transaksi.
+- Pembayaran hanya lewat tombol. Agent tidak punya tool bayar.
+- Nama penumpang diisi di formulir dan tidak dikirim ke model.
+- Kursi pintu darurat tidak bisa ditahan agent dan butuh persetujuan saat bayar.
+- Booking terikat pada sesi browser (cookie, 24 jam).
 
 ## Arsitektur
 
@@ -72,6 +81,7 @@ cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python -m unittest -v
 | `api/seats.py` | Tata letak, harga, rekomendasi kursi |
 | `api/schedule.py` | Jadwal simulasi 14 hari |
 | `api/tools.py` | Tools agent |
+| `api/bookings.py` | Tahan kursi, pembayaran simulasi, kode booking |
 | `api/agent.py` | Agent loop dan system prompt |
 | `api/chat.py` | Sesi, riwayat, batas pemakaian |
 | `api/main.py` | Endpoint FastAPI |

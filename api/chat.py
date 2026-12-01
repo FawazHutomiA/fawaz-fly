@@ -60,7 +60,8 @@ def handle(conn, client, session_id: str, message: str) -> dict:
     row = conn.execute("SELECT history FROM chat_sessions WHERE id = ?", (session_id,)).fetchone()
     history, trace = json.loads(row[0]) if row else [], []
     try:
-        text = reply(client, FlightTools(conn), history, message, trace)
+        tools = FlightTools(conn, session_id=session_id)
+        text = reply(client, tools, history, message, trace)
     except Exception:  # detail error hanya di log, tidak dikirim ke pengunjung
         log.exception("Agent gagal")
         return {"reply": FALLBACK, "trace": trace}

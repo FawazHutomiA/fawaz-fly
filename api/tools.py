@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 import seats
+from bookings import BookingError, Bookings
 from schedule import AIRPORTS, local_now
 
 PREFERENCES = ("any", "window", "aisle")
@@ -17,9 +18,10 @@ def _airport(value: str) -> str | None:
 
 
 class FlightTools:
-    def __init__(self, conn, now: datetime | None = None):
+    def __init__(self, conn, now: datetime | None = None, session_id: str = ""):
         self.conn = conn
         self.now = now  # hanya diisi saat tes
+        self.bookings = Bookings(conn, session_id, now)
 
     def _flight(self, flight_id: str) -> dict | None:
         row = self.conn.execute(
@@ -37,6 +39,7 @@ class FlightTools:
         return f"{flight['date']} {flight['departs']}" <= now
 
     def _taken(self, flight_id: str) -> set[str]:
+        self.bookings.release_expired()
         rows = self.conn.execute(
             "SELECT seat FROM taken_seats WHERE flight_id = ?", (flight_id,)
         )
@@ -116,6 +119,32 @@ class FlightTools:
         )
         return {"flight_id": flight["flight_id"], "options": options}
 
+    def hold_seats(self, flight_id: str, seat_numbers: list) -> dict:
+        if isinstance(seat_numbers, list) and any(
+            isinstance(s, str) and s.strip()[:-1] in map(str, seats.EXIT_ROWS)
+            for s in seat_numbers
+        ):
+            return {
+                "error": "Kursi pintu darurat punya syarat. "
+                "Minta pengguna memilihnya sendiri lewat peta kursi.",
+                "flight_id": flight_id,
+            }
+        try:
+            booking = self.bookings.hold(flight_id, seat_numbers)
+        except BookingError as e:
+            return {"error": str(e)}
+        return {"booking": booking}
+
+    def get_booking(self) -> dict:
+        """Booking milik sesi ini saja. Nama penumpang tidak dikirim ke model."""
+        mine = self.bookings.mine()
+        for booking in mine:
+            booking.pop("passengers")
+        return {"bookings": mine}
+
+    def cancel_hold(self) -> dict:
+        return self.bookings.cancel_hold()
+
     def seat_map_view(self, flight_id: str) -> dict:
         """Data lengkap untuk peta kursi di UI (bukan tool model)."""
         flight = self._open_flight(flight_id)
@@ -124,9 +153,22 @@ class FlightTools:
         taken = self._taken(flight["flight_id"])
         fare = flight.pop("base_fare")
         every = seats.all_seats("business") + seats.all_seats("economy")
+        rows = self.conn.execute(
+            "SELECT t.seat FROM taken_seats t JOIN bookings b ON b.code = t.booking_code "
+            "WHERE t.flight_id = ? AND b.session_id = ? AND b.status = 'held'",
+            (flight["flight_id"], self.bookings.session_id),
+        )
+        mine = {seat for (seat,) in rows}  # kursi yang sedang ditahan sesi ini
         return {
             "flight": flight,
-            "seats": [{**seats.seat_info(s, fare), "available": s not in taken} for s in every],
+            "seats": [
+                {
+                    **seats.seat_info(s, fare),
+                    "available": s not in taken or s in mine,
+                    "mine": s in mine,
+                }
+                for s in every
+            ],
         }
 
     def run(self, name: str, arguments: dict) -> dict:
@@ -136,6 +178,9 @@ class FlightTools:
             "get_seat_map": self.get_seat_map,
             "get_seat_info": self.get_seat_info,
             "recommend_seats": self.recommend_seats,
+            "hold_seats": self.hold_seats,
+            "get_booking": self.get_booking,
+            "cancel_hold": self.cancel_hold,
         }
         if name not in tools:
             return {"error": f"Tool tidak dikenal: {name}"}
@@ -189,4 +234,19 @@ TOOL_DECLARATIONS = [
             "preference": {"type": "string", "enum": list(PREFERENCES)},
         },
     ),
+    _tool(
+        "hold_seats",
+        "Tahan kursi 10 menit. Panggil hanya setelah pengguna setuju dengan kursi tertentu. "
+        "Ini belum pembayaran. Tahanan sebelumnya akan diganti.",
+        {
+            "flight_id": _FLIGHT,
+            "seat_numbers": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "1 sampai 4 nomor kursi, misalnya ['14A', '14B']",
+            },
+        },
+    ),
+    _tool("get_booking", "Status booking dan tahanan kursi milik pengguna ini.", {}),
+    _tool("cancel_hold", "Lepaskan kursi yang sedang ditahan, atas permintaan pengguna.", {}),
 ]

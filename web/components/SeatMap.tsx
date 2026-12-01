@@ -1,36 +1,71 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { rupiah, type Flight, type Seat } from "@/lib/types";
 
 type View = { flight: Flight; seats: Seat[] };
+const MAX_SEATS = 4;
 
-export default function SeatMap({ flightId, onClose }: { flightId: string; onClose: () => void }) {
+export default function SeatMap({
+  flightId,
+  onClose,
+  onHeld,
+}: {
+  flightId: string;
+  onClose: () => void;
+  onHeld: () => void;
+}) {
   const [view, setView] = useState<View | null>(null);
-  const [error, setError] = useState("");
-  const [selected, setSelected] = useState<Seat | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0); // naikkan untuk memuat ulang peta
 
   useEffect(() => {
-    const controller = new AbortController();
-    setView(null);
-    setSelected(null);
-    setError("");
-    fetch(`/api/flights/${encodeURIComponent(flightId)}/seats`, { signal: controller.signal })
-      .then(async (r) => {
-        if (!r.ok) throw new Error("Peta kursi tidak tersedia.");
-        setView(await r.json());
+    let active = true;
+    api<View>(`/api/flights/${encodeURIComponent(flightId)}/seats`)
+      .then((data) => {
+        if (!active) return;
+        setView(data);
+        setSelected(data.seats.filter((s) => s.mine).map((s) => s.seat));
       })
-      .catch((e: Error) => {
-        if (e.name !== "AbortError") setError(e.message);
-      });
-    return () => controller.abort();
-  }, [flightId]);
+      .catch((e: Error) => active && setMessage(e.message));
+    return () => {
+      active = false;
+    };
+  }, [flightId, version]);
+
+  function toggle(seat: string) {
+    setMessage("");
+    if (selected.includes(seat)) setSelected(selected.filter((s) => s !== seat));
+    else if (selected.length >= MAX_SEATS) setMessage(`Maksimal ${MAX_SEATS} kursi.`);
+    else setSelected([...selected, seat]);
+  }
+
+  async function hold() {
+    setBusy(true);
+    try {
+      await api("/api/holds", "POST", { flight_id: flightId, seats: selected });
+      onHeld();
+      onClose();
+    } catch (e) {
+      setMessage((e as Error).message);
+      setVersion((v) => v + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const rows = new Map<number, Seat[]>();
   view?.seats.forEach((s) => {
     const row = parseInt(s.seat, 10);
     rows.set(row, [...(rows.get(row) ?? []), s]);
   });
+  const total = view?.seats
+    .filter((s) => selected.includes(s.seat))
+    .reduce((sum, s) => sum + s.price, 0);
+  const last = view?.seats.find((s) => s.seat === selected.at(-1));
 
   return (
     <div className="fixed inset-0 z-10 flex justify-end bg-black/40" onClick={onClose}>
@@ -48,18 +83,11 @@ export default function SeatMap({ flightId, onClose }: { flightId: string; onClo
           </button>
         </header>
         <p className="text-sm text-slate-500">
-          Biru: kosong · Abu: terisi · Garis kuning: pintu darurat. Pemesanan tersedia di tahap
-          berikutnya.
-        </p>
-        <p className="min-h-6 text-sm" aria-live="polite">
-          {error ||
-            (selected
-              ? `${selected.seat} · ${selected.cabin === "business" ? "Bisnis" : "Ekonomi"} · ${rupiah(selected.price)}`
-              : view
-                ? "Klik kursi untuk melihat harga."
-                : "Memuat…")}
+          Biru: kosong · Hijau: pilihan Anda · Abu: terisi · Garis kuning: pintu darurat. Baris 1–3
+          kelas bisnis.
         </p>
         <div className="flex-1 overflow-y-auto">
+          {!view && !message && <p className="text-sm">Memuat…</p>}
           {[...rows.entries()].map(([row, seats]) => (
             <div key={row} className="mb-1 flex items-center justify-center gap-1">
               <span className="w-6 text-right text-xs text-slate-500">{row}</span>
@@ -67,16 +95,17 @@ export default function SeatMap({ flightId, onClose }: { flightId: string; onClo
                 <button
                   key={s.seat}
                   type="button"
-                  disabled={!s.available}
-                  onClick={() => setSelected(s)}
-                  aria-label={`${s.seat} ${s.available ? "kosong" : "terisi"}`}
+                  disabled={!s.available || busy}
+                  onClick={() => toggle(s.seat)}
+                  aria-pressed={selected.includes(s.seat)}
+                  aria-label={`${s.seat} ${s.available ? rupiah(s.price) : "terisi"}`}
                   className={[
                     "h-8 w-8 rounded text-xs",
                     i === seats.length / 2 ? "ml-5" : "",
                     s.exit_row ? "border-2 border-amber-400" : "",
                     !s.available
                       ? "bg-slate-300 text-slate-500 dark:bg-slate-700"
-                      : selected?.seat === s.seat
+                      : selected.includes(s.seat)
                         ? "bg-emerald-600 text-white"
                         : "bg-sky-600 text-white hover:bg-sky-700",
                   ].join(" ")}
@@ -87,6 +116,23 @@ export default function SeatMap({ flightId, onClose }: { flightId: string; onClo
             </div>
           ))}
         </div>
+        <footer className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+          <p className="min-h-10 text-sm" aria-live="polite">
+            {message ||
+              (selected.length
+                ? `Dipilih: ${selected.join(", ")} · ${rupiah(total ?? 0)}` +
+                  (last ? ` (terakhir ${last.seat}: ${rupiah(last.price)})` : "")
+                : "Pilih sampai 4 kursi.")}
+          </p>
+          <button
+            type="button"
+            onClick={hold}
+            disabled={busy || !selected.length}
+            className="rounded-xl bg-sky-700 px-4 py-2 text-white disabled:opacity-50"
+          >
+            {busy ? "Memproses…" : "Tahan kursi 10 menit"}
+          </button>
+        </footer>
       </section>
     </div>
   );

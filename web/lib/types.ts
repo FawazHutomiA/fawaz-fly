@@ -17,6 +17,24 @@ export type Seat = {
   exit_row: boolean;
   price: number;
   available: boolean;
+  mine: boolean;
+};
+
+export type Booking = {
+  code: string;
+  flight_id: string;
+  flight_code: string;
+  origin: string;
+  destination: string;
+  date: string;
+  departs: string;
+  arrives: string;
+  seats: string[];
+  exit_row_seats: string[];
+  status: "held" | "paid" | "expired" | "cancelled";
+  total: number;
+  hold_expires: string;
+  passengers: Record<string, string>;
 };
 
 export type TraceItem = {

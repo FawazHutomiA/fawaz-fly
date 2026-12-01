@@ -7,16 +7,17 @@ import os
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import Cookie, FastAPI, HTTPException, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 import chat
 from agent import create_client
+from bookings import BookingError, Bookings
 from db import connect
 from schedule import ensure_schedule
 from tools import FlightTools
 
-lock = threading.Lock()  # satu pesan diproses pada satu waktu (satu worker)
+lock = threading.Lock()  # satu pesan chat diproses pada satu waktu
 
 
 @asynccontextmanager
@@ -31,22 +32,13 @@ app = FastAPI(title="Fawaz Fly API", lifespan=lifespan)
 
 
 def database():
+    """Satu koneksi per permintaan."""
     conn = connect(os.getenv("DB_PATH", "fawazfly.db"))
     ensure_schedule(conn)
     return conn
 
 
-class Message(BaseModel):
-    message: str
-
-
-@app.get("/api/health")
-def health():
-    return {"ok": True}
-
-
-@app.post("/api/chat")
-def send(body: Message, response: Response, session: str | None = Cookie(default=None)):
+def session_id(response: Response, session: str | None = Cookie(default=None)) -> str:
     if not chat.valid_session_id(session):
         session = chat.new_session_id()
         response.set_cookie(
@@ -57,6 +49,40 @@ def send(body: Message, response: Response, session: str | None = Cookie(default
             max_age=86400,
             secure=os.getenv("COOKIE_SECURE") == "1",
         )
+    return session
+
+
+def with_bookings(session: str, action):
+    conn = database()
+    try:
+        return action(Bookings(conn, session))
+    except BookingError as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        conn.close()
+
+
+class Message(BaseModel):
+    message: str
+
+
+class Hold(BaseModel):
+    flight_id: str
+    seats: list[str]
+
+
+class Payment(BaseModel):
+    names: dict[str, str]
+    accept_exit_row: bool = False
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.post("/api/chat")
+def send(body: Message, session: str = Depends(session_id)):
     with lock:
         conn = database()
         try:
@@ -68,10 +94,10 @@ def send(body: Message, response: Response, session: str | None = Cookie(default
 
 
 @app.get("/api/flights/{flight_id}/seats")
-def seat_map(flight_id: str):
+def seat_map(flight_id: str, session: str = Depends(session_id)):
     conn = database()
     try:
-        view = FlightTools(conn).seat_map_view(flight_id)
+        view = FlightTools(conn, session_id=session).seat_map_view(flight_id)
     finally:
         conn.close()
     if "error" in view:
@@ -79,7 +105,29 @@ def seat_map(flight_id: str):
     return view
 
 
+@app.get("/api/bookings")
+def my_bookings(session: str = Depends(session_id)):
+    return {"bookings": with_bookings(session, lambda b: b.mine())}
+
+
+@app.post("/api/holds")
+def hold(body: Hold, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: b.hold(body.flight_id, body.seats))
+
+
+@app.delete("/api/holds")
+def release(session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: b.cancel_hold())
+
+
+@app.post("/api/bookings/{code}/pay")
+def pay(code: str, body: Payment, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: b.pay(code, body.names, body.accept_exit_row))
+
+
 @app.post("/api/reset")
-def reset(response: Response):
+def reset(response: Response, session: str | None = Cookie(default=None)):
+    if chat.valid_session_id(session):
+        with_bookings(session, lambda b: b.cancel_hold())  # jangan tinggalkan kursi tertahan
     response.delete_cookie("session")
     return {"ok": True}

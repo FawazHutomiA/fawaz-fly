@@ -1,9 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import BookingPanel from "@/components/BookingPanel";
 import FlightList from "@/components/FlightList";
 import SeatMap from "@/components/SeatMap";
-import type { ChatMessage, TraceItem } from "@/lib/types";
+import { api } from "@/lib/api";
+import type { Booking, ChatMessage, TraceItem } from "@/lib/types";
 
 const EXAMPLES = [
   "Besok ada penerbangan Jakarta ke Bali?",
@@ -12,10 +14,19 @@ const EXAMPLES = [
 
 export default function Home() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [seatFlight, setSeatFlight] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+
+  const refreshBookings = useCallback(() => {
+    api<{ bookings: Booking[] }>("/api/bookings")
+      .then((data) => setBookings(data.bookings))
+      .catch(() => {}); // chat tetap bisa dipakai; dicoba lagi pada aksi berikutnya
+  }, []);
+
+  useEffect(refreshBookings, [refreshBookings]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -27,26 +38,25 @@ export default function Home() {
     setInput("");
     setBusy(true);
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+      const data = await api<{ reply: string; trace: TraceItem[] }>("/api/chat", "POST", {
+        message: text,
       });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data) {
-        throw new Error(typeof data?.detail === "string" ? data.detail : "Server tidak bisa dihubungi.");
-      }
-      setMessages((m) => [...m, { from: "bot", text: data.reply, trace: data.trace }]);
-    } catch (error) {
+      setMessages((m) => [...m, { from: "bot", text: data.reply, trace: data.trace }]);    } catch (error) {
       setMessages((m) => [...m, { from: "bot", text: "Gagal: " + (error as Error).message }]);
     } finally {
       setBusy(false);
+      refreshBookings(); // agent mungkin menahan atau melepas kursi
     }
   }
 
   async function reset() {
-    await fetch("/api/reset", { method: "POST" });
-    setMessages([]);
+    try {
+      await api("/api/reset", "POST");
+      setMessages([]);
+      setBookings([]);
+    } catch (error) {
+      setMessages((m) => [...m, { from: "bot", text: "Gagal: " + (error as Error).message }]);
+    }
   }
 
   function submit(event: FormEvent) {
@@ -63,8 +73,9 @@ export default function Home() {
         </button>
       </header>
       <p className="text-sm text-slate-500">
-        Demo portofolio: maskapai, jadwal, dan harga fiktif. Jangan masukkan data pribadi; isi chat
-        diproses Gemini API. Untuk usia 18 tahun ke atas.
+        Demo portofolio: maskapai, jadwal, harga, dan pembayaran fiktif. Gunakan nama dummy; isi chat
+        diproses Gemini API. Untuk usia 18 tahun ke atas. “Chat baru” menghapus akses ke booking
+        sebelumnya.
       </p>
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite">
@@ -98,13 +109,21 @@ export default function Home() {
         <div ref={end} />
       </div>
 
+      {bookings.length > 0 && (
+        <div className="flex max-h-[45dvh] shrink-0 flex-col gap-2 overflow-y-auto">
+          {bookings.map((b) => (
+            <BookingPanel key={b.code} booking={b} onChange={refreshBookings} />
+          ))}
+        </div>
+      )}
+
       <form onSubmit={submit} className="flex gap-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={500}
           aria-label="Pesan"
-          placeholder="Tanya jadwal atau kursi…"
+          placeholder="Tanya jadwal, kursi, atau booking…"
           className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
         />
         <button disabled={busy} className="rounded-xl bg-sky-700 px-4 py-2 text-white disabled:opacity-50">
@@ -112,7 +131,14 @@ export default function Home() {
         </button>
       </form>
 
-      {seatFlight && <SeatMap flightId={seatFlight} onClose={() => setSeatFlight(null)} />}
+      {seatFlight && (
+        <SeatMap
+          key={seatFlight}
+          flightId={seatFlight}
+          onClose={() => setSeatFlight(null)}
+          onHeld={refreshBookings}
+        />
+      )}
     </main>
   );
 }

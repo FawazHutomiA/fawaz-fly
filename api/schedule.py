@@ -43,6 +43,9 @@ def _arrival(departs: str, minutes: int, origin: str, destination: str) -> str:
 def ensure_schedule(conn, today: date | None = None) -> None:
     """Tambahkan penerbangan yang belum ada, dengan sebagian kursi sudah terisi (simulasi)."""
     today = today or local_now("CGK").date()
+    last = (today + timedelta(days=DAYS_AHEAD)).isoformat()
+    if conn.execute("SELECT 1 FROM flights WHERE date = ? LIMIT 1", (last,)).fetchone():
+        return  # sudah lengkap; hindari menulis di setiap permintaan
     with conn:
         for offset in range(DAYS_AHEAD + 1):
             day = (today + timedelta(days=offset)).isoformat()
