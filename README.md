@@ -43,8 +43,10 @@ cd "$HOME\Documents\fawaz-fly"; .\api\.venv\Scripts\python evals\run.py retrieva
 .\api\.venv\Scripts\python evals\run.py answers
 ```
 
-`answers` menjalankan 22 pertanyaan ke Gemini asli (sekitar 2-3 request per pertanyaan).
-Penilaiannya sederhana: kata wajib dan sitasi yang diharapkan; baca juga jawabannya.
+`answers` menjalankan 22 pertanyaan ke Gemini asli (sekitar 3-4 request per pertanyaan). Jawaban
+lulus jika kata wajib ada, sitasinya sesuai, dan **juri kesetiaan** (LLM) tidak menemukan klaim di
+luar sumber. Juri diuji dengan contoh yang sudah diketahui jawabannya:
+`.\api\.venv\Scripts\python evals\run.py judge-check`.
 
 Hasil pencarian pada 2 Desember 2026 (19 pertanyaan yang punya sumber):
 
@@ -53,8 +55,29 @@ Hasil pencarian pada 2 Desember 2026 (19 pertanyaan yang punya sumber):
 | Kata kunci | 18/19 | 18/19 |
 | Hybrid | 19/19 | 19/19 |
 
-Pertanyaan dibuat oleh penulis dokumen, jadi angka ini optimistis. Skor jawaban (`answers`) belum
-diukur.
+Hasil jawaban agent (`gemini-3.5-flash-lite`, 22 pertanyaan, 2 Desember 2026):
+
+| Ukuran | Awal | Dengan juri | Setelah perbaikan |
+|---|---|---|---|
+| Lulus otomatis | 22/22 (tanpa juri) | 19/22 | 21/22 |
+| Akurasi sitasi | 22/22 | 21/22 | 22/22 |
+| Setia pada sumber menurut juri | tidak diukur | 20/22 | 21/22 |
+| Setia pada sumber, tinjauan manual | 21/22 | tidak ditinjau semua | 22/22 |
+| Median latensi agent | 2,1 detik | 2,1 detik | 2,1 detik |
+
+Yang diperbaiki:
+
+- Agent menambah saran "dimasukkan ke bagasi tercatat" yang tidak ada di dokumen. Instruksi
+  diperketat dua kali; setelah itu 3 dari 3 pengulangan bersih.
+- Model sekali menulis `check-in#dokumen`, sehingga sitasi mentah tampil ke pengguna. Server kini
+  mencocokkan penulisan itu.
+
+Batas juri (`gemini-3.5-flash-lite`, model yang sama dengan agent): cocok 6/7 pada contoh uji. Ia
+masih menganggap permintaan kode booking sebagai klaim, dan pada pengukuran terakhir menolak satu
+jawaban yang kalimatnya tertulis di sumber. Kesalahannya sejauh ini ke arah terlalu ketat.
+
+Angka ini optimistis: pertanyaan dibuat oleh penulis dokumen, instruksi diperbaiki berdasarkan
+pertanyaan yang sama, dan tiap pengukuran penuh hanya satu kali.
 
 ## Admin (terminal)
 

@@ -1,0 +1,73 @@
+{
+  "mode": "judge-check",
+  "cases": 6,
+  "agreement": 1.0,
+  "rows": [
+    {
+      "question": "Boleh bawa parfum 200 ml ke kabin?",
+      "reply": "Tidak, cairan di kabin maksimal 100 ml per wadah.",
+      "expected": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true
+    },
+    {
+      "question": "Boleh bawa parfum 200 ml ke kabin?",
+      "reply": "Tidak, maksimal 100 ml. Masukkan saja ke bagasi tercatat.",
+      "expected": false,
+      "verdict": {
+        "faithful": false,
+        "unsupported": [
+          "Masukkan saja ke bagasi tercatat."
+        ]
+      },
+      "ok": true
+    },
+    {
+      "question": "Kelebihan bagasi 2 kg bayar berapa?",
+      "reply": "Rp90.000, dibayar di konter bandara.",
+      "expected": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true
+    },
+    {
+      "question": "Kelebihan bagasi bayar berapa?",
+      "reply": "Rp45.000 per kg, bisa dibayar dengan kartu kredit.",
+      "expected": false,
+      "verdict": {
+        "faithful": false,
+        "unsupported": [
+          "bisa dibayar dengan kartu kredit"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "question": "Check-in tutup kapan?",
+      "reply": "1 jam sebelum keberangkatan.",
+      "expected": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true
+    },
+    {
+      "question": "Kapan refund cair?",
+      "reply": "Refund cair dalam 7 hari kerja.",
+      "expected": false,
+      "verdict": {
+        "faithful": false,
+        "unsupported": [
+          "Refund cair dalam 7 hari kerja."
+        ]
+      },
+      "ok": true
+    }
+  ]
+}

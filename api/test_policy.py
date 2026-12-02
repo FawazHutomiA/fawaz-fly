@@ -78,6 +78,19 @@ class RetrievalTests(unittest.TestCase):
         self.assertTrue(result["results"])
 
 
+class JudgeParsingTests(unittest.TestCase):
+    def test_verdict_parsing_never_passes_by_default(self):
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).parent.parent / "evals"))
+        from run import parse_verdict
+
+        good = parse_verdict('```json\n{"faithful": false, "unsupported": ["x"]}\n```')
+        self.assertEqual((good["faithful"], good["unsupported"]), (False, ["x"]))
+        for bad in ("", "ya setia", '{"faithful": "true"}', "{}"):
+            self.assertIsNone(parse_verdict(bad)["faithful"], bad)
+
+
 class CitationTests(unittest.TestCase):
     TRACE = [{"tool": "search_policy", "result": {"results": [
         {"source_id": "bagasi#kabin", "title": "A", "text": "a"},
@@ -92,6 +105,13 @@ class CitationTests(unittest.TestCase):
         )
         self.assertEqual(text, "Gratis 20 kg [1]. Kabin 7 kg [2, 1]. Karangan.")
         self.assertEqual([s["source_id"] for s in sources], ["bagasi#tercatat", "bagasi#kabin"])
+
+    def test_hyphen_typo_is_matched_and_never_leaks(self):
+        trace = [{"tool": "search_policy", "result": {"results": [
+            {"source_id": "checkin#dokumen", "title": "C", "text": "c"}]}}]
+        text, sources = retrieval.cite("Bawa identitas [check-in#dokumen].", trace)
+        self.assertEqual((text, sources[0]["source_id"]), ("Bawa identitas [1].", "checkin#dokumen"))
+        self.assertEqual(retrieval.cite("Boleh [check-in#palsu].", trace), ("Boleh.", []))
 
     def test_citation_without_search_is_dropped(self):
         self.assertEqual(retrieval.cite("Boleh [bagasi#kabin].", []), ("Boleh.", []))

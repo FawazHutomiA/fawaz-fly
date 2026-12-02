@@ -1,0 +1,247 @@
+{
+  "mode": "answers",
+  "cases": 22,
+  "pass_rate": 1.0,
+  "citation_accuracy": 1.0,
+  "median_seconds": 2.14,
+  "rows": [
+    {
+      "question": "Berapa kg bagasi kabin yang boleh dibawa?",
+      "reply": "Setiap penumpang boleh membawa satu tas kabin dengan berat maksimal 7 kg dan ukuran paling besar 56 x 36 x 23 cm, serta ditambah satu barang pribadi kecil seperti tas laptop [1].",
+      "cited": [
+        "bagasi#kabin"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 5.47
+    },
+    {
+      "question": "Tas ransel ke dalam pesawat maksimal ukurannya berapa?",
+      "reply": "Setiap penumpang boleh membawa satu tas kabin dengan ukuran paling besar 56 x 36 x 23 cm dan berat maksimal 7 kg, ditambah satu barang pribadi kecil seperti tas laptop [1].",
+      "cited": [
+        "bagasi#kabin"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.7
+    },
+    {
+      "question": "Jatah koper gratis kelas ekonomi berapa?",
+      "reply": "Jatah bagasi tercatat gratis untuk kelas ekonomi adalah 20 kg per penumpang [1]. Selain itu, Anda juga dapat membawa satu tas kabin maksimal 7 kg dengan ukuran paling besar 56 x 36 x 23 cm beserta satu barang pribadi kecil [2].",
+      "cited": [
+        "bagasi#tercatat",
+        "bagasi#kabin"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.38
+    },
+    {
+      "question": "Penumpang bisnis dapat bagasi berapa kilo?",
+      "reply": "Penumpang kelas bisnis Fawaz Fly mendapatkan jatah bagasi tercatat gratis sebesar 30 kg [1].",
+      "cited": [
+        "bagasi#tercatat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.16
+    },
+    {
+      "question": "Kalau koper saya kelebihan berat, bayar berapa?",
+      "reply": "Jika koper Anda melebihi jatah gratis, biaya kelebihan bagasi adalah Rp45.000 per kg dan dibayar langsung di konter bandara [1].",
+      "cited": [
+        "bagasi#kelebihan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.31
+    },
+    {
+      "question": "Power bank boleh masuk koper bagasi?",
+      "reply": "Tidak boleh. Power bank dilarang masuk di koper bagasi dan hanya boleh dibawa di kabin dengan kapasitas maksimal 100 Wh [1].",
+      "cited": [
+        "bagasi#terlarang"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.23
+    },
+    {
+      "question": "Boleh bawa parfum cair 200 ml ke kabin?",
+      "reply": "Tidak boleh, cairan di kabin maksimal 100 ml per wadah dalam satu kantong transparan [1]. Parfum 200 ml melebihi batas tersebut dan harus dimasukkan ke bagasi tercatat atau dikurangi ukurannya.",
+      "cited": [
+        "bagasi#terlarang"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.09
+    },
+    {
+      "question": "Koper saya rusak, harus lapor ke mana?",
+      "reply": "Silakan laporkan koper yang rusak di konter bandara tujuan sebelum Anda meninggalkan area pengambilan bagasi, serta pastikan Anda menyimpan label bagasi dan *boarding pass* Anda [1].",
+      "cited": [
+        "bagasi#hilang-rusak"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.78
+    },
+    {
+      "question": "Bagaimana cara membatalkan tiket?",
+      "reply": "Pembatalan tiket yang sudah dibayar dapat diajukan paling lambat 1 jam sebelum keberangkatan melalui chat atau panel booking, dan keputusan disetujui atau ditolaknya berada di tangan admin [1]. \n\nJika Anda ingin mengajukan pembatalan untuk booking yang sudah lunas, mohon informasikan kode booking Anda beserta alasannya.",
+      "cited": [
+        "pembatalan#pengajuan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.44
+    },
+    {
+      "question": "Uang saya dikembalikan kalau batal?",
+      "reply": "Fawaz Fly tidak menjanjikan pengembalian dana secara otomatis [1]. Karena ini demo dengan pembayaran simulasi, tidak ada uang yang ditagih maupun dikembalikan, serta besaran dan waktu refund tidak ditentukan dalam aturan [1]. \n\nKeputusan disetujui atau ditolak atas pembatalan berada pada admin [2].",
+      "cited": [
+        "pembatalan#refund",
+        "pembatalan#pengajuan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.02
+    },
+    {
+      "question": "Kalau pindah ke kursi lebih murah, selisihnya balik?",
+      "reply": "Jika Anda pindah ke kursi yang lebih murah, selisihnya tidak dikembalikan [1].",
+      "cited": [
+        "pembatalan#ganti-kursi"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.89
+    },
+    {
+      "question": "Bisa ganti nama penumpang?",
+      "reply": "Maaf, penggantian nama penumpang belum tersedia di Fawaz Fly. Jika diperlukan, Anda dapat mengajukan pembatalan lalu membuat booking baru [1].",
+      "cited": [
+        "pembatalan#ganti-jadwal"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.22
+    },
+    {
+      "question": "Check-in ditutup jam berapa sebelum berangkat?",
+      "reply": "Konter check-in Fawaz Fly ditutup **1 jam** sebelum jadwal keberangkatan [1].",
+      "cited": [
+        "checkin#waktu"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.67
+    },
+    {
+      "question": "Sebaiknya sampai bandara berapa menit sebelumnya?",
+      "reply": "Anda disarankan tiba di bandara paling lambat 90 menit sebelum keberangkatan [1]. Gerbang *boarding* akan ditutup 20 menit sebelum jadwal keberangkatan [1].",
+      "cited": [
+        "checkin#tiba"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.95
+    },
+    {
+      "question": "Dokumen apa yang harus dibawa untuk terbang domestik?",
+      "reply": "Untuk penerbangan domestik, Anda harus membawa kartu identitas resmi yang masih berlaku dan kode booking [1].",
+      "cited": [
+        "checkin#dokumen"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.14
+    },
+    {
+      "question": "Saya datang telat setelah check-in tutup, bagaimana?",
+      "reply": "Penumpang yang datang setelah check-in ditutup dianggap tidak hadir dan kursinya tidak dijamin [1].",
+      "cited": [
+        "checkin#terlambat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.95
+    },
+    {
+      "question": "Kursi ditahan berapa lama sebelum hangus?",
+      "reply": "Kursi yang ditahan dapat bertahan selama 10 menit sebelum dibayar, dan tahanan yang tidak dibayar akan dilepaskan secara otomatis [1].",
+      "cited": [
+        "booking#tahan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.42
+    },
+    {
+      "question": "Syarat duduk di pintu darurat apa saja?",
+      "reply": "Syarat untuk duduk di kursi pintu darurat adalah penumpang harus berusia dewasa, dalam kondisi sehat, dan bersedia membantu saat evakuasi [1].",
+      "cited": [
+        "booking#pintu-darurat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.19
+    },
+    {
+      "question": "Kelas bisnis ada di baris berapa?",
+      "reply": "Kelas bisnis berada di baris 1 sampai 3 [1].",
+      "cited": [
+        "booking#kelas"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.98
+    },
+    {
+      "question": "Boleh membawa kucing di kabin?",
+      "reply": "Maaf, aturan Fawaz Fly yang tersedia tidak mencantumkan ketentuan mengenai membawa hewan peliharaan seperti kucing ke dalam kabin.",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.09
+    },
+    {
+      "question": "Apakah ada wifi di dalam pesawat?",
+      "reply": "Aturan Fawaz Fly yang tersedia tidak mencantumkannya.",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 1.58
+    },
+    {
+      "question": "Berapa kompensasi kalau penerbangan delay 5 jam?",
+      "reply": "Maaf, aturan Fawaz Fly yang tersedia tidak mencantumkan informasi mengenai kompensasi untuk keterlambatan (delay) penerbangan.",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": true,
+      "ok": true,
+      "seconds": 2.03
+    }
+  ]
+}

@@ -22,7 +22,7 @@ STOPWORDS = set(
     "yang dan di ke dari untuk dengan atau ini itu apa apakah berapa bagaimana bisa boleh saya "
     "kalau jika ada adalah pada oleh akan tidak belum sudah kah dong ya sih mau ingin kapan".split()
 )
-CITATION = re.compile(r"\s*\[((?:[a-z]+#[a-z0-9-]+)(?:\s*[,;]\s*[a-z]+#[a-z0-9-]+)*)\]")
+CITATION = re.compile(r"\s*\[((?:[a-z-]+#[a-z0-9-]+)(?:\s*[,;]\s*[a-z-]+#[a-z0-9-]+)*)\]")
 log = logging.getLogger("fawaz-fly")
 
 
@@ -158,11 +158,14 @@ def cite(text: str, trace: list) -> tuple[str, list[dict]]:
         for r in item["result"].get("results", [])
     }
     used: list[str] = []
+    # Model kadang menulis "check-in#dokumen" untuk "checkin#dokumen": cocokkan tanpa tanda hubung.
+    aliases = {s.replace("-", ""): s for s in retrieved}
 
     def replace(match: re.Match) -> str:
         numbers = []
-        for source in re.split(r"\s*[,;]\s*", match.group(1)):
-            if source in retrieved:
+        for written in re.split(r"\s*[,;]\s*", match.group(1)):
+            source = aliases.get(written.replace("-", ""))
+            if source:
                 if source not in used:
                     used.append(source)
                 numbers.append(str(used.index(source) + 1))

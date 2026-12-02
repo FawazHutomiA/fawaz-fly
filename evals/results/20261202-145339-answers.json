@@ -1,0 +1,338 @@
+{
+  "mode": "answers",
+  "cases": 22,
+  "pass_rate": 0.8636363636363636,
+  "citation_accuracy": 0.9545454545454546,
+  "words_pass": 1.0,
+  "faithfulness": 0.9090909090909091,
+  "judge_unreadable": 0,
+  "median_seconds": 2.14,
+  "rows": [
+    {
+      "question": "Berapa kg bagasi kabin yang boleh dibawa?",
+      "reply": "Setiap penumpang boleh membawa satu tas kabin dengan berat maksimal 7 kg dan ukuran paling besar 56 x 36 x 23 cm, ditambah satu barang pribadi kecil seperti tas laptop [1].",
+      "cited": [
+        "bagasi#kabin"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 5.92
+    },
+    {
+      "question": "Tas ransel ke dalam pesawat maksimal ukurannya berapa?",
+      "reply": "Untuk tas kabin, setiap penumpang boleh membawa satu tas dengan ukuran paling besar 56 x 36 x 23 cm dan berat maksimal 7 kg, ditambah satu barang pribadi kecil seperti tas laptop [1].",
+      "cited": [
+        "bagasi#kabin"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.86
+    },
+    {
+      "question": "Jatah koper gratis kelas ekonomi berapa?",
+      "reply": "Jatah bagasi tercatat gratis untuk kelas ekonomi adalah 20 kg per penumpang [1].",
+      "cited": [
+        "bagasi#tercatat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 1.75
+    },
+    {
+      "question": "Penumpang bisnis dapat bagasi berapa kilo?",
+      "reply": "Penumpang kelas bisnis mendapatkan jatah bagasi tercatat gratis sebesar 30 kg [1].",
+      "cited": [
+        "bagasi#tercatat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 1.84
+    },
+    {
+      "question": "Kalau koper saya kelebihan berat, bayar berapa?",
+      "reply": "Kelebihan bagasi dikenai biaya Rp45.000 per kg yang dibayar di konter bandara [1].",
+      "cited": [
+        "bagasi#kelebihan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 1.88
+    },
+    {
+      "question": "Power bank boleh masuk koper bagasi?",
+      "reply": "Power bank dilarang dimasukkan ke dalam koper bagasi dan hanya boleh dibawa ke kabin dengan kapasitas maksimal 100 Wh tanpa izin [1].",
+      "cited": [
+        "bagasi#terlarang"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.41
+    },
+    {
+      "question": "Boleh bawa parfum cair 200 ml ke kabin?",
+      "reply": "Tidak boleh, karena cairan di kabin maksimal 100 ml per wadah [1]. Parfum berukuran 200 ml melebihi batas tersebut dan harus dimasukkan ke bagasi tercatat jika memenuhi syarat.",
+      "cited": [
+        "bagasi#terlarang"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": false,
+        "unsupported": [
+          "dan harus dimasukkan ke bagasi tercatat jika memenuhi syarat."
+        ]
+      },
+      "ok": false,
+      "seconds": 2.11
+    },
+    {
+      "question": "Koper saya rusak, harus lapor ke mana?",
+      "reply": "Laporkan koper rusak di konter bandara tujuan sebelum meninggalkan area pengambilan bagasi. Simpan label bagasi dan boarding pass [1].",
+      "cited": [
+        "bagasi#hilang-rusak"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 1.69
+    },
+    {
+      "question": "Bagaimana cara membatalkan tiket?",
+      "reply": "Booking yang sudah dibayar dapat dibatalkan melalui pengajuan, paling lambat 1 jam sebelum keberangkatan [1]. Pengajuan dapat dilakukan melalui chat atau panel booking, dan keputusan disetujui atau ditolaknya ada pada admin [1]. \n\nJika Anda ingin membatalkan tiket sekarang, mohon informasikan kode booking Anda serta alasan pembatalannya.",
+      "cited": [
+        "pembatalan#pengajuan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": false,
+        "unsupported": [
+          "Jika Anda ingin membatalkan tiket sekarang, mohon informasikan kode booking Anda serta alasan pembatalannya."
+        ]
+      },
+      "ok": false,
+      "seconds": 2.16
+    },
+    {
+      "question": "Uang saya dikembalikan kalau batal?",
+      "reply": "Fawaz Fly tidak menjanjikan pengembalian dana secara otomatis [1]. Karena ini demo dengan pembayaran simulasi, tidak ada uang yang ditagih maupun dikembalikan, dan besaran serta waktu refund tidak ditentukan dalam aturan ini [1].",
+      "cited": [
+        "pembatalan#refund"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.08
+    },
+    {
+      "question": "Kalau pindah ke kursi lebih murah, selisihnya balik?",
+      "reply": "Jika Anda pindah ke kursi yang lebih murah, selisihnya tidak dikembalikan [1].",
+      "cited": [
+        "pembatalan#ganti-kursi"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.75
+    },
+    {
+      "question": "Bisa ganti nama penumpang?",
+      "reply": "Penggantian nama penumpang belum tersedia. Penumpang yang membutuhkan dapat mengajukan pembatalan lalu membuat booking baru [1].",
+      "cited": [
+        "pembatalan#ganti-jadwal"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.16
+    },
+    {
+      "question": "Check-in ditutup jam berapa sebelum berangkat?",
+      "reply": "Check-in ditutup 1 jam sebelum jadwal keberangkatan [1].",
+      "cited": [
+        "checkin#waktu"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.31
+    },
+    {
+      "question": "Sebaiknya sampai bandara berapa menit sebelumnya?",
+      "reply": "Anda disarankan tiba di bandara paling lambat 90 menit sebelum keberangkatan [1].",
+      "cited": [
+        "checkin#tiba"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.05
+    },
+    {
+      "question": "Dokumen apa yang harus dibawa untuk terbang domestik?",
+      "reply": "Untuk penerbangan domestik, Anda harus menunjukkan kartu identitas resmi yang masih berlaku dan kode booking [check-in#dokumen].",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": false,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": false,
+      "seconds": 2.14
+    },
+    {
+      "question": "Saya datang telat setelah check-in tutup, bagaimana?",
+      "reply": "Penumpang yang datang setelah check-in ditutup dianggap tidak hadir dan kursinya tidak dijamin [1].",
+      "cited": [
+        "checkin#terlambat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.14
+    },
+    {
+      "question": "Kursi ditahan berapa lama sebelum hangus?",
+      "reply": "Kursi dapat ditahan selama 10 menit sebelum dibayar, dan jika tidak dibayar, tahanan akan dilepas secara otomatis [1].",
+      "cited": [
+        "booking#tahan"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.09
+    },
+    {
+      "question": "Syarat duduk di pintu darurat apa saja?",
+      "reply": "Penumpang di kursi pintu darurat (baris 12 dan 13) harus berusia dewasa, sehat, dan bersedia membantu saat evakuasi [1].",
+      "cited": [
+        "booking#pintu-darurat"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.06
+    },
+    {
+      "question": "Kelas bisnis ada di baris berapa?",
+      "reply": "Kelas bisnis berada di baris 1 sampai 3 dengan susunan 2-2 [1].",
+      "cited": [
+        "booking#kelas"
+      ],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.0
+    },
+    {
+      "question": "Boleh membawa kucing di kabin?",
+      "reply": "Aturan Fawaz Fly yang tersedia tidak mencantumkannya.",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.17
+    },
+    {
+      "question": "Apakah ada wifi di dalam pesawat?",
+      "reply": "Aturan Fawaz Fly yang tersedia tidak mencantumkannya.",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 2.2
+    },
+    {
+      "question": "Berapa kompensasi kalau penerbangan delay 5 jam?",
+      "reply": "Aturan Fawaz Fly yang tersedia tidak mencantumkannya.",
+      "cited": [],
+      "words_ok": true,
+      "citation_ok": true,
+      "verdict": {
+        "faithful": true,
+        "unsupported": []
+      },
+      "ok": true,
+      "seconds": 1.91
+    }
+  ]
+}
