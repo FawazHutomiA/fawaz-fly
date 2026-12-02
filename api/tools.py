@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 import aftersales
+import retrieval
 import seats
 from bookings import BookingError, Bookings
 from schedule import AIRPORTS, local_now
@@ -19,8 +20,9 @@ def _airport(value: str) -> str | None:
 
 
 class FlightTools:
-    def __init__(self, conn, now: datetime | None = None, session_id: str = ""):
+    def __init__(self, conn, now: datetime | None = None, session_id: str = "", embedder=None):
         self.conn = conn
+        self.embedder = embedder  # tanpa embedder, pencarian aturan memakai kata kunci
         self.now = now  # hanya diisi saat tes
         self.bookings = Bookings(conn, session_id, now)
 
@@ -146,6 +148,12 @@ class FlightTools:
     def cancel_hold(self) -> dict:
         return self.bookings.cancel_hold()
 
+    def search_policy(self, query: str) -> dict:
+        query = query.strip()[:300]
+        if not query:
+            return {"error": "Pertanyaan kosong"}
+        return retrieval.search(self.conn, query, self.embedder)
+
     def _manage(self, action) -> dict:
         try:
             booking = action()
@@ -200,6 +208,7 @@ class FlightTools:
             "cancel_hold": self.cancel_hold,
             "propose_seat_change": self.propose_seat_change,
             "request_cancellation": self.request_cancellation,
+            "search_policy": self.search_policy,
         }
         if name not in tools:
             return {"error": f"Tool tidak dikenal: {name}"}
@@ -283,5 +292,11 @@ TOOL_DECLARATIONS = [
         "Ajukan pembatalan booking lunas ke admin. Panggil hanya setelah pengguna "
         "menegaskan ingin membatalkan dan memberi alasan.",
         {"code": _text("Kode booking dari get_booking"), "reason": _text("Alasan dari pengguna")},
+    ),
+    _tool(
+        "search_policy",
+        "Cari aturan resmi Fawaz Fly: bagasi, barang terlarang, pembatalan, refund, ganti kursi "
+        "atau jadwal, check-in, dokumen, pintu darurat.",
+        {"query": _text("Pertanyaan pengguna dalam bahasa Indonesia")},
     ),
 ]

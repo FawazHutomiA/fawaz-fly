@@ -7,6 +7,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from agent import FALLBACK, reply
+from retrieval import GeminiEmbedder, cite
 from tools import FlightTools
 
 MAX_LENGTH = 500
@@ -60,15 +61,17 @@ def handle(conn, client, session_id: str, message: str) -> dict:
     row = conn.execute("SELECT history FROM chat_sessions WHERE id = ?", (session_id,)).fetchone()
     history, trace = json.loads(row[0]) if row else [], []
     try:
-        tools = FlightTools(conn, session_id=session_id)
+        embedder = GeminiEmbedder(client) if hasattr(client, "models") else None
+        tools = FlightTools(conn, session_id=session_id, embedder=embedder)
         text = reply(client, tools, history, message, trace)
     except Exception:  # detail error hanya di log, tidak dikirim ke pengunjung
         log.exception("Agent gagal")
-        return {"reply": FALLBACK, "trace": trace}
+        return {"reply": FALLBACK, "trace": trace, "sources": []}
     with conn:
         conn.execute(
             "INSERT INTO chat_sessions (id, history) VALUES (?, ?) "
             "ON CONFLICT (id) DO UPDATE SET history = excluded.history",
             (session_id, json.dumps(_trim(history))),
         )
-    return {"reply": text, "trace": trace}
+    text, sources = cite(text, trace)
+    return {"reply": text, "trace": trace, "sources": sources}

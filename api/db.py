@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS cancel_requests (
     created TEXT NOT NULL,
     resolved TEXT
 );
+CREATE TABLE IF NOT EXISTS policy_vectors (
+    source_id TEXT PRIMARY KEY,
+    digest TEXT NOT NULL,
+    vector TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS chat_sessions (
     id TEXT PRIMARY KEY,
     history TEXT NOT NULL DEFAULT '[]'

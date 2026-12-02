@@ -2,7 +2,7 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 3
+## Status: Sprint 4
 
 Cari penerbangan, info dan rekomendasi kursi, peta kursi interaktif, tahan kursi 10 menit,
 pembayaran **simulasi**, dan kode booking. Mendukung SQLite (lokal) dan PostgreSQL (Neon).
@@ -19,6 +19,42 @@ Aturan booking:
 - Ganti kursi: diusulkan agent atau formulir, diterapkan hanya lewat tombol konfirmasi, sampai
   1 jam sebelum berangkat. Selisih lebih mahal "dibayar" (simulasi), lebih murah hangus.
 - Pembatalan hanya diajukan; keputusan oleh admin.
+
+## Aturan maskapai (RAG dengan sitasi)
+
+- Dokumen fiktif di `api/policies/*.md`, dipotong per judul `## Judul {#id}`.
+- Pencarian hybrid: kata kunci (BM25) dan embedding `gemini-embedding-2` (768 dimensi), digabung
+  dengan reciprocal rank fusion. Vektor disimpan sebagai JSON di database dan kemiripan dihitung
+  di Python: korpus 17 potongan belum membutuhkan pgvector.
+- Jika embedding gagal, pencarian memakai kata kunci saja.
+- Server hanya menerima sitasi yang benar-benar diambil pada permintaan itu; sitasi karangan dibuang.
+
+### Evals
+
+```powershell
+cd "$HOME\Documents\fawaz-fly"; .\api\.venv\Scripts\python evals\run.py retrieval
+```
+
+```powershell
+.\api\.venv\Scripts\python evals\run.py retrieval --gemini
+```
+
+```powershell
+.\api\.venv\Scripts\python evals\run.py answers
+```
+
+`answers` menjalankan 22 pertanyaan ke Gemini asli (sekitar 2-3 request per pertanyaan).
+Penilaiannya sederhana: kata wajib dan sitasi yang diharapkan; baca juga jawabannya.
+
+Hasil pencarian pada 2 Desember 2026 (19 pertanyaan yang punya sumber):
+
+| Mode | Recall@3 | Top-1 |
+|---|---|---|
+| Kata kunci | 18/19 | 18/19 |
+| Hybrid | 19/19 | 19/19 |
+
+Pertanyaan dibuat oleh penulis dokumen, jadi angka ini optimistis. Skor jawaban (`answers`) belum
+diukur.
 
 ## Admin (terminal)
 
@@ -150,6 +186,9 @@ Catatan:
 | `api/bookings.py` | Tahan kursi, pembayaran simulasi, kode booking |
 | `api/aftersales.py` | Cek booking, ganti kursi, pembatalan |
 | `api/admin.py` | Alat admin terminal |
+| `api/retrieval.py` | Pencarian aturan dan sitasi |
+| `api/policies/` | Dokumen aturan maskapai |
+| `evals/` | Kasus uji dan skor |
 | `api/agent.py` | Agent loop dan system prompt |
 | `api/chat.py` | Sesi, riwayat, batas pemakaian |
 | `api/main.py` | Endpoint FastAPI |

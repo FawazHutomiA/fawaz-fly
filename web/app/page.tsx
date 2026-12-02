@@ -6,11 +6,12 @@ import BookingPanel from "@/components/BookingPanel";
 import FlightList from "@/components/FlightList";
 import SeatMap from "@/components/SeatMap";
 import { api } from "@/lib/api";
-import type { Booking, ChatMessage, TraceItem } from "@/lib/types";
+import type { Booking, ChatMessage, Source, TraceItem } from "@/lib/types";
 
 const EXAMPLES = [
   "Besok ada penerbangan Jakarta ke Bali?",
   "Penerbangan termurah ke Surabaya lusa",
+  "Berapa jatah bagasi kelas ekonomi?",
 ];
 
 export default function Home() {
@@ -39,10 +40,15 @@ export default function Home() {
     setInput("");
     setBusy(true);
     try {
-      const data = await api<{ reply: string; trace: TraceItem[] }>("/api/chat", "POST", {
-        message: text,
-      });
-      setMessages((m) => [...m, { from: "bot", text: data.reply, trace: data.trace }]);
+      const data = await api<{ reply: string; trace: TraceItem[]; sources?: Source[] }>(
+        "/api/chat",
+        "POST",
+        { message: text },
+      );
+      setMessages((m) => [
+        ...m,
+        { from: "bot", text: data.reply, trace: data.trace, sources: data.sources },
+      ]);
     } catch (error) {
       setMessages((m) => [...m, { from: "bot", text: "Gagal: " + (error as Error).message }]);
     } finally {
@@ -110,6 +116,14 @@ export default function Home() {
             >
               {m.text}
             </p>
+            {m.sources?.map((s) => (
+              <details key={s.source_id} className="max-w-[85%] text-xs text-slate-500">
+                <summary className="cursor-pointer">
+                  [{s.number}] Sumber: {s.title}
+                </summary>
+                <p className="mt-1 border-l-2 border-sky-700 pl-2">{s.text}</p>
+              </details>
+            ))}
           </div>
         ))}
         {busy && <p className="text-sm text-slate-500">Mengetik…</p>}

@@ -45,10 +45,13 @@ export type TraceItem = {
   result: { flights?: Flight[]; flight_id?: string; error?: string };
 };
 
+export type Source = { number: number; source_id: string; title: string; text: string };
+
 export type ChatMessage = {
   from: "user" | "bot";
   text: string;
   trace?: TraceItem[];
+  sources?: Source[];
 };
 
 export const rupiah = (value: number) => "Rp" + value.toLocaleString("id-ID");

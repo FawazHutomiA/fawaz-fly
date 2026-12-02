@@ -1,0 +1,198 @@
+{
+  "mode": "hybrid",
+  "cases": 19,
+  "recall_at_3": 1.0,
+  "top_1": 1.0,
+  "rows": [
+    {
+      "question": "Berapa kg bagasi kabin yang boleh dibawa?",
+      "found": [
+        "bagasi#kabin",
+        "bagasi#tercatat",
+        "bagasi#terlarang"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Tas ransel ke dalam pesawat maksimal ukurannya berapa?",
+      "found": [
+        "bagasi#kabin",
+        "bagasi#terlarang",
+        "bagasi#tercatat"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Jatah koper gratis kelas ekonomi berapa?",
+      "found": [
+        "bagasi#tercatat",
+        "booking#kelas",
+        "bagasi#kabin"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Penumpang bisnis dapat bagasi berapa kilo?",
+      "found": [
+        "bagasi#tercatat",
+        "bagasi#kabin",
+        "bagasi#kelebihan"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Kalau koper saya kelebihan berat, bayar berapa?",
+      "found": [
+        "bagasi#kelebihan",
+        "bagasi#tercatat",
+        "bagasi#kabin"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Power bank boleh masuk koper bagasi?",
+      "found": [
+        "bagasi#terlarang",
+        "bagasi#tercatat",
+        "bagasi#kabin"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Boleh bawa parfum cair 200 ml ke kabin?",
+      "found": [
+        "bagasi#terlarang",
+        "bagasi#kabin",
+        "booking#kelas"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Koper saya rusak, harus lapor ke mana?",
+      "found": [
+        "bagasi#hilang-rusak",
+        "bagasi#tercatat",
+        "booking#pintu-darurat"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Bagaimana cara membatalkan tiket?",
+      "found": [
+        "pembatalan#pengajuan",
+        "pembatalan#ganti-kursi",
+        "pembatalan#ganti-jadwal"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Uang saya dikembalikan kalau batal?",
+      "found": [
+        "pembatalan#refund",
+        "pembatalan#ganti-kursi",
+        "pembatalan#pengajuan"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Kalau pindah ke kursi lebih murah, selisihnya balik?",
+      "found": [
+        "pembatalan#ganti-kursi",
+        "booking#tahan",
+        "booking#pintu-darurat"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Bisa ganti nama penumpang?",
+      "found": [
+        "pembatalan#ganti-jadwal",
+        "pembatalan#ganti-kursi",
+        "booking#cek-booking"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Check-in ditutup jam berapa sebelum berangkat?",
+      "found": [
+        "checkin#waktu",
+        "checkin#tiba",
+        "checkin#terlambat"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Sebaiknya sampai bandara berapa menit sebelumnya?",
+      "found": [
+        "checkin#tiba",
+        "checkin#waktu",
+        "bagasi#hilang-rusak"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Dokumen apa yang harus dibawa untuk terbang domestik?",
+      "found": [
+        "checkin#dokumen",
+        "bagasi#terlarang",
+        "booking#pintu-darurat"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Saya datang telat setelah check-in tutup, bagaimana?",
+      "found": [
+        "checkin#terlambat",
+        "checkin#waktu",
+        "checkin#tiba"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Kursi ditahan berapa lama sebelum hangus?",
+      "found": [
+        "booking#tahan",
+        "pembatalan#ganti-kursi",
+        "booking#pintu-darurat"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Syarat duduk di pintu darurat apa saja?",
+      "found": [
+        "booking#pintu-darurat",
+        "booking#kelas",
+        "pembatalan#ganti-kursi"
+      ],
+      "ok": true,
+      "first": true
+    },
+    {
+      "question": "Kelas bisnis ada di baris berapa?",
+      "found": [
+        "booking#kelas",
+        "bagasi#tercatat",
+        "booking#pintu-darurat"
+      ],
+      "ok": true,
+      "first": true
+    }
+  ]
+}
