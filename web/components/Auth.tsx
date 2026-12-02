@@ -3,12 +3,13 @@
 import { createContext, FormEvent, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-export type User = { username: string; role: "passenger" | "staff" | "admin" };
+export type User = { username: string; role: "passenger" | "viewer" | "staff" | "admin" };
 
 type AuthState = {
   user: User | null;
   ready: boolean;
   openLogin: () => void;
+  viewDemoDashboard: () => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -37,9 +38,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await api("/api/auth/logout", "POST");
     setUser(null);
   }, []);
+  const viewDemoDashboard = useCallback(async () => {
+    const data = await api<{ user: User }>("/api/auth/demo-viewer", "POST");
+    setUser(data.user);
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, ready, openLogin, logout }}>
+    <AuthContext.Provider value={{ user, ready, openLogin, viewDemoDashboard, logout }}>
       {children}
       {open && (
         <LoginDialog

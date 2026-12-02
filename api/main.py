@@ -15,6 +15,7 @@ import aftersales
 import auth
 import chat
 import checkin
+import ops
 from agent import create_client
 from bookings import BookingError, Bookings
 from db import connect, database_url
@@ -168,6 +169,79 @@ def login(body: Credentials, response: Response, session: str = Depends(session_
 @app.post("/api/auth/demo")
 def demo_login(response: Response, session: str = Depends(session_id)):
     return sign_in(response, session, auth.demo_account)
+
+
+@app.post("/api/auth/demo-viewer")
+def demo_viewer_login(response: Response, session: str = Depends(session_id)):
+    return sign_in(response, session, auth.demo_viewer)
+
+
+def with_ops(action):
+    conn = database()
+    try:
+        return action(conn)
+    except (ops.OpsError, auth.AuthError) as e:
+        raise HTTPException(e.status, e.message) from e
+    finally:
+        conn.close()
+
+
+class Decision(BaseModel):
+    approve: bool
+
+
+class Scan(BaseModel):
+    content: str
+
+
+class StaffAccount(BaseModel):
+    username: str
+    password: str
+    role: str
+
+
+class Disabled(BaseModel):
+    disabled: bool
+
+
+@app.get("/api/ops/overview")
+def ops_overview(user: dict = Depends(require("view_ops"))):
+    readonly = not auth.allowed(user["role"], "handle_requests")
+    return with_ops(lambda c: ops.overview(c, readonly))
+
+
+@app.post("/api/ops/requests/{code}")
+def ops_decide(code: str, body: Decision, user: dict = Depends(require("handle_requests"))):
+    with_ops(lambda c: ops.decide_cancellation(c, user["username"], code, body.approve))
+    return {"ok": True}
+
+
+@app.post("/api/ops/verify")
+def ops_verify(body: Scan, user: dict = Depends(require("handle_requests"))):
+    return with_ops(lambda c: ops.check_boarding_pass(c, user["username"], body.content))
+
+
+@app.get("/api/ops/users")
+def ops_users(user: dict = Depends(require("manage"))):
+    return with_ops(ops.list_users)
+
+
+@app.post("/api/ops/users")
+def ops_create_user(body: StaffAccount, user: dict = Depends(require("manage"))):
+    return with_ops(
+        lambda c: ops.create_staff(c, user["username"], body.username, body.password, body.role)
+    )
+
+
+@app.post("/api/ops/users/{username}/disabled")
+def ops_disable(username: str, body: Disabled, user: dict = Depends(require("manage"))):
+    with_ops(lambda c: ops.set_user_disabled(c, user["username"], username, body.disabled))
+    return {"ok": True}
+
+
+@app.get("/api/ops/audit")
+def ops_audit(user: dict = Depends(require("manage"))):
+    return with_ops(lambda c: {"entries": ops.audit_entries(c)})
 
 
 @app.post("/api/auth/logout")

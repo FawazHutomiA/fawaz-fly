@@ -14,6 +14,7 @@ from getpass import getpass
 
 import auth
 from db import connect, database_url
+from ops import record
 
 
 def ask_password() -> str:
@@ -39,12 +40,17 @@ def main(arguments: list[str]) -> None:
             print(f"Total: {len(rows)}")
         elif command == "buat":
             user = auth.create_user(conn, arguments[1], ask_password(), arguments[2])
+            record(conn, "terminal", "buat akun", user["username"], user["role"])
             print(f"Akun {user['username']} ({user['role']}) dibuat.")
         elif command == "sandi":
             found = auth.set_password(conn, arguments[1], ask_password())
+            if found:
+                record(conn, "terminal", "ganti password", arguments[1])
             print("Password diganti." if found else "Akun tidak ditemukan.")
         else:
             found = auth.set_disabled(conn, arguments[1], command == "nonaktifkan")
+            if found:
+                record(conn, "terminal", f"{command} akun", arguments[1])
             print("Selesai." if found else "Akun tidak ditemukan.")
     except auth.AuthError as e:
         sys.exit(e.message)

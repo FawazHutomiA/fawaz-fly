@@ -15,8 +15,9 @@ ROLES = ("passenger", "staff", "admin")
 PERMISSIONS = {
     "guest": {"browse"},
     "passenger": {"browse", "book"},
-    "staff": {"browse", "handle_requests"},
-    "admin": {"browse", "handle_requests", "manage"},
+    "viewer": {"browse", "view_ops"},  # akun demo dashboard, hanya baca
+    "staff": {"browse", "view_ops", "handle_requests"},
+    "admin": {"browse", "view_ops", "handle_requests", "manage"},
 }
 USERNAME = re.compile(r"[a-z0-9_-]{3,20}")
 MIN_PASSWORD, MAX_PASSWORD = 8, 72
@@ -135,6 +136,20 @@ def demo_account(conn, now: datetime | None = None) -> dict:
     return user
 
 
+def demo_viewer(conn, now: datetime | None = None) -> dict:
+    """Akun dashboard hanya-baca. Peran dasarnya penumpang, jadi jika tanda hanya-baca hilang
+    akun ini tidak pernah naik menjadi petugas."""
+    user = demo_account(conn, now)
+    with conn:
+        conn.execute("INSERT INTO readonly_users (user_id) VALUES (?)", (user["id"],))
+    return {**user, "role": "viewer"}
+
+
+def _effective_role(conn, user_id: str, role: str) -> str:
+    readonly = conn.execute("SELECT 1 FROM readonly_users WHERE user_id = ?", (user_id,)).fetchone()
+    return "viewer" if readonly else role
+
+
 def authenticate(conn, username: str, password: str, now: datetime | None = None) -> dict:
     now = _now(now)
     username = str(username).strip().lower()[:40]
@@ -151,7 +166,7 @@ def authenticate(conn, username: str, password: str, now: datetime | None = None
     if not row or not valid or row[3] or len(str(password)) > MAX_PASSWORD:
         _record(conn, "failure", username, now)
         raise AuthError(401, "Username atau password salah")
-    return {"id": row[0], "username": username, "role": row[2]}
+    return {"id": row[0], "username": username, "role": _effective_role(conn, row[0], row[2])}
 
 
 def _token_hash(token: str) -> str:
@@ -179,7 +194,9 @@ def user_for(conn, token: str | None, now: datetime | None = None) -> dict | Non
         "WHERE s.token = ? AND s.expires > ? AND u.disabled = 0",
         (_token_hash(token), _stamp(_now(now))),
     ).fetchone()
-    return dict(zip(("id", "username", "role"), row)) if row else None
+    if not row:
+        return None
+    return {"id": row[0], "username": row[1], "role": _effective_role(conn, row[0], row[2])}
 
 
 def end_session(conn, token: str | None) -> None:

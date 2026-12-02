@@ -17,6 +17,7 @@ ROLE_NOTES = {
     "dan bertanya aturan. Untuk menahan kursi, memesan, atau melihat booking, minta pengguna "
     "masuk atau daftar lewat tombol di halaman.",
     "passenger": "Pengguna adalah penumpang yang sudah login.",
+    "viewer": "Pengguna memakai akun demo dashboard (hanya baca): tidak bisa memesan lewat chat.",
     "staff": "Pengguna memakai akun petugas: tidak bisa memesan lewat chat.",
     "admin": "Pengguna memakai akun admin: tidak bisa memesan lewat chat.",
 }

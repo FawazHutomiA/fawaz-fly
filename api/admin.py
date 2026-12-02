@@ -1,4 +1,4 @@
-"""Alat admin di terminal (dashboard menyusul di Sprint 6).
+"""Alat admin di terminal (dashboard web ada di /admin).
 
 python admin.py                 daftar pengajuan pembatalan
 python admin.py setujui KODE    batalkan booking dan lepaskan kursinya
@@ -9,11 +9,11 @@ Database mengikuti FLY_DATABASE_URL (Neon) atau DB_PATH/fawazfly.db.
 """
 
 import sys
-from datetime import datetime, timezone
 
-from aftersales import open_requests, resolve_cancellation
+from aftersales import open_requests
 from checkin import verify_pass
 from db import connect, database_url
+from ops import OpsError, decide_cancellation
 
 
 def main(arguments: list[str]) -> None:
@@ -34,8 +34,11 @@ def main(arguments: list[str]) -> None:
                 print(f"  {code}  {flight}  {seats}  Rp{total}  [{created}] {reason!r}")
         else:
             approve = arguments[0] == "setujui"
-            done = resolve_cancellation(conn, arguments[1], approve, datetime.now(timezone.utc))
-            print("Selesai." if done else "Tidak ada pengajuan terbuka untuk kode itu.")
+            try:
+                decide_cancellation(conn, "terminal", arguments[1], approve)
+                print("Selesai.")
+            except OpsError as e:
+                print(e.message)
     finally:
         conn.close()
 

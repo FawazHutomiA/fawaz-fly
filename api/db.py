@@ -104,6 +104,17 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     user_id TEXT NOT NULL REFERENCES users (id),
     expires TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS readonly_users (
+    user_id TEXT PRIMARY KEY REFERENCES users (id)
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+    created TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_created ON audit_log (created);
 CREATE TABLE IF NOT EXISTS auth_events (
     kind TEXT NOT NULL,
     key TEXT NOT NULL,

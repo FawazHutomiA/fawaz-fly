@@ -95,7 +95,10 @@ export default function Home() {
       <p className="text-sm text-slate-500">
         Demo portofolio: maskapai, jadwal, harga, dan pembayaran fiktif. Gunakan nama dummy; isi chat
         diproses Gemini API. Untuk usia 18 tahun ke atas. Cari dan tanya tanpa akun; memesan perlu
-        masuk.
+        masuk.{" "}
+        <Link href="/admin" className="underline">
+          Dashboard petugas
+        </Link>
       </p>
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite">

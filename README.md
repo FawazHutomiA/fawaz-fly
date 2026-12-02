@@ -2,14 +2,28 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 6A (akun dan hak akses)
+## Status: Sprint 6B (dashboard petugas)
+
+Dashboard di `/admin`:
+
+| Fitur | Demo (hanya baca) | Staf | Admin |
+|---|:-:|:-:|:-:|
+| Keterisian penerbangan 3 hari, daftar booking | ya, disamarkan | ya | ya |
+| Setujui atau tolak pembatalan, verifikasi boarding pass | tidak | ya | ya |
+| Buat dan nonaktifkan akun petugas, log audit | tidak | tidak | ya |
+
+- "Lihat dashboard demo" membuat akun hanya-baca sekali klik. Nama, username, kode booking, dan
+  alasan pembatalan disamarkan. Peran dasarnya penumpang, jadi jika tandanya hilang ia tidak naik
+  menjadi petugas.
+- Perubahan oleh petugas (juga lewat skrip terminal) tercatat di `audit_log`. Token boarding pass
+  dan password tidak dicatat.
+
+## Akun dan hak akses (Sprint 6A)
 
 | Fitur | Tamu | Penumpang | Staf | Admin |
 |---|:-:|:-:|:-:|:-:|
 | Cari penerbangan, peta kursi, tanya aturan | ya | ya | ya | ya |
 | Tahan, bayar, kelola booking sendiri, check-in | tidak | ya | tidak | tidak |
-
-Hak khusus staf dan admin (dashboard) menyusul di Sprint 6B; saat ini lewat `admin.py`.
 
 - Username dan password, tanpa email. Password di-hash `scrypt`; sesi 7 hari di database.
 - Pendaftaran publik selalu menjadi penumpang. Ada tombol akun demo sekali klik.
