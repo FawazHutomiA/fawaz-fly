@@ -43,6 +43,31 @@ CREATE TABLE IF NOT EXISTS passengers (
     name TEXT NOT NULL,
     PRIMARY KEY (booking_code, seat)
 );
+CREATE TABLE IF NOT EXISTS booking_access (
+    session_id TEXT NOT NULL,
+    code TEXT NOT NULL REFERENCES bookings (code),
+    PRIMARY KEY (session_id, code)
+);
+CREATE TABLE IF NOT EXISTS lookup_attempts (
+    session_id TEXT NOT NULL,
+    created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lookup_created ON lookup_attempts (created);
+CREATE TABLE IF NOT EXISTS seat_changes (
+    code TEXT PRIMARY KEY REFERENCES bookings (code),
+    session_id TEXT NOT NULL,
+    old_seat TEXT NOT NULL,
+    new_seat TEXT NOT NULL,
+    extra INTEGER NOT NULL,
+    expires TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cancel_requests (
+    code TEXT PRIMARY KEY REFERENCES bookings (code),
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('open', 'approved', 'rejected')),
+    created TEXT NOT NULL,
+    resolved TEXT
+);
 CREATE TABLE IF NOT EXISTS chat_sessions (
     id TEXT PRIMARY KEY,
     history TEXT NOT NULL DEFAULT '[]'

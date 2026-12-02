@@ -28,8 +28,15 @@ def _stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+ACCESSIBLE = (  # milik sesi ini, atau dibuka dengan kode dan nama belakang
+    "(b.session_id = ? OR EXISTS "
+    "(SELECT 1 FROM booking_access a WHERE a.code = b.code AND a.session_id = ?))"
+)
+
+
 class Bookings:
-    """Booking dilihat dari satu sesi; sesi lain tidak bisa membaca atau mengubahnya."""
+    """Booking dilihat dari satu sesi; sesi lain tidak bisa membaca atau mengubahnya
+    kecuali membuktikan kode booking dan nama belakang penumpang (lihat aftersales.py)."""
 
     def __init__(self, conn, session_id: str, now: datetime | None = None):
         self.conn = conn
@@ -155,8 +162,8 @@ class Bookings:
             "SELECT b.code, b.flight_id, b.seats, b.status, b.total, b.hold_expires, "
             "f.code, f.origin, f.destination, f.date, f.departs, f.arrives "
             "FROM bookings b JOIN flights f ON f.id = b.flight_id "
-            "WHERE b.code = ? AND b.session_id = ?",
-            (str(code).strip().upper(), self.session_id),
+            "WHERE b.code = ? AND " + ACCESSIBLE,
+            (str(code).strip().upper(), self.session_id, self.session_id),
         ).fetchone()
         if not row:
             raise BookingError("Booking tidak ditemukan")
@@ -171,14 +178,37 @@ class Bookings:
             "SELECT seat, name FROM passengers WHERE booking_code = ?", (booking["code"],)
         )
         booking["passengers"] = dict(passengers.fetchall())
+        change = self.conn.execute(
+            "SELECT old_seat, new_seat, extra FROM seat_changes "
+            "WHERE code = ? AND session_id = ? AND expires > ?",
+            (booking["code"], self.session_id, _stamp(self._now())),
+        ).fetchone()
+        booking["pending_change"] = (
+            {
+                "old_seat": change[0],
+                "new_seat": change[1],
+                "extra": change[2],
+                "exit_row": int(change[1][:-1]) in seats.EXIT_ROWS,
+            }
+            if change
+            else None
+        )
+        request = self.conn.execute(
+            "SELECT status, reason FROM cancel_requests WHERE code = ?", (booking["code"],)
+        ).fetchone()
+        booking["cancel_request"] = (
+            {"status": request[0], "reason": request[1]} if request else None
+        )
         return booking
 
     def mine(self) -> list[dict]:
-        """Booking yang ditahan atau sudah dibayar pada sesi ini, terbaru dulu."""
+        """Tahanan, booking lunas, dan booking yang dibatalkan admin, terbaru dulu."""
         self.release_expired()
         codes = self.conn.execute(
-            "SELECT code FROM bookings WHERE session_id = ? AND status IN ('held', 'paid') "
-            "ORDER BY created DESC, code LIMIT 5",
-            (self.session_id,),
+            "SELECT b.code FROM bookings b WHERE " + ACCESSIBLE + " AND "
+            "(b.status IN ('held', 'paid') OR (b.status = 'cancelled' AND EXISTS "
+            "(SELECT 1 FROM cancel_requests c WHERE c.code = b.code))) "
+            "ORDER BY b.created DESC, b.code LIMIT 5",
+            (self.session_id, self.session_id),
         ).fetchall()
         return [self.get(code) for (code,) in codes]

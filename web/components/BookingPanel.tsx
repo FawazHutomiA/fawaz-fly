@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import ManageBooking from "@/components/ManageBooking";
 import { api } from "@/lib/api";
 import { rupiah, type Booking } from "@/lib/types";
 
@@ -32,19 +33,8 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
     );
   }
 
-  if (booking.status === "paid") {
-    return (
-      <section className="rounded-xl border-2 border-emerald-600 bg-white p-3 dark:bg-slate-900">
-        <p className="font-semibold">
-          ✅ Kode booking <span className="font-mono tracking-widest">{booking.code}</span>
-        </p>
-        <p className="text-sm">{route}</p>
-        <p className="text-sm">
-          {booking.seats.map((s) => `${s} ${booking.passengers[s]}`).join(", ")} ·{" "}
-          {rupiah(booking.total)} (pembayaran simulasi)
-        </p>
-      </section>
-    );
+  if (booking.status !== "held") {
+    return <ManageBooking booking={booking} onChange={onChange} />;
   }
 
   return (

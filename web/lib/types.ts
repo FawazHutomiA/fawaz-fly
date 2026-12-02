@@ -35,6 +35,8 @@ export type Booking = {
   total: number;
   hold_expires: string;
   passengers: Record<string, string>;
+  pending_change: { old_seat: string; new_seat: string; extra: number; exit_row: boolean } | null;
+  cancel_request: { status: "open" | "approved" | "rejected"; reason: string } | null;
 };
 
 export type TraceItem = {

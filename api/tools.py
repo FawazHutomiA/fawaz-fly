@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 
+import aftersales
 import seats
 from bookings import BookingError, Bookings
 from schedule import AIRPORTS, local_now
@@ -145,6 +146,22 @@ class FlightTools:
     def cancel_hold(self) -> dict:
         return self.bookings.cancel_hold()
 
+    def _manage(self, action) -> dict:
+        try:
+            booking = action()
+        except BookingError as e:
+            return {"error": str(e)}
+        booking.pop("passengers")
+        return {"booking": booking}
+
+    def propose_seat_change(self, code: str, old_seat: str, new_seat: str) -> dict:
+        return self._manage(
+            lambda: aftersales.propose_seat_change(self.bookings, code, old_seat, new_seat)
+        )
+
+    def request_cancellation(self, code: str, reason: str) -> dict:
+        return self._manage(lambda: aftersales.request_cancellation(self.bookings, code, reason))
+
     def seat_map_view(self, flight_id: str) -> dict:
         """Data lengkap untuk peta kursi di UI (bukan tool model)."""
         flight = self._open_flight(flight_id)
@@ -181,6 +198,8 @@ class FlightTools:
             "hold_seats": self.hold_seats,
             "get_booking": self.get_booking,
             "cancel_hold": self.cancel_hold,
+            "propose_seat_change": self.propose_seat_change,
+            "request_cancellation": self.request_cancellation,
         }
         if name not in tools:
             return {"error": f"Tool tidak dikenal: {name}"}
@@ -249,4 +268,20 @@ TOOL_DECLARATIONS = [
     ),
     _tool("get_booking", "Status booking dan tahanan kursi milik pengguna ini.", {}),
     _tool("cancel_hold", "Lepaskan kursi yang sedang ditahan, atas permintaan pengguna.", {}),
+    _tool(
+        "propose_seat_change",
+        "Usulkan ganti kursi pada booking lunas. Belum mengubah apa pun: pengguna harus "
+        "menekan tombol konfirmasi di panel booking.",
+        {
+            "code": _text("Kode booking dari get_booking"),
+            "old_seat": _text("Kursi sekarang, misalnya 14A"),
+            "new_seat": _text("Kursi yang diinginkan"),
+        },
+    ),
+    _tool(
+        "request_cancellation",
+        "Ajukan pembatalan booking lunas ke admin. Panggil hanya setelah pengguna "
+        "menegaskan ingin membatalkan dan memberi alasan.",
+        {"code": _text("Kode booking dari get_booking"), "reason": _text("Alasan dari pengguna")},
+    ),
 ]

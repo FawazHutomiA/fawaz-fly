@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import BookingPanel from "@/components/BookingPanel";
 import FlightList from "@/components/FlightList";
@@ -41,7 +42,8 @@ export default function Home() {
       const data = await api<{ reply: string; trace: TraceItem[] }>("/api/chat", "POST", {
         message: text,
       });
-      setMessages((m) => [...m, { from: "bot", text: data.reply, trace: data.trace }]);    } catch (error) {
+      setMessages((m) => [...m, { from: "bot", text: data.reply, trace: data.trace }]);
+    } catch (error) {
       setMessages((m) => [...m, { from: "bot", text: "Gagal: " + (error as Error).message }]);
     } finally {
       setBusy(false);
@@ -68,14 +70,19 @@ export default function Home() {
     <main className="mx-auto flex h-dvh max-w-2xl flex-col gap-3 p-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold">✈️ Fawaz Fly</h1>
-        <button type="button" onClick={reset} disabled={busy} className="rounded-lg border px-3 py-1 text-sm">
-          Chat baru
-        </button>
+        <div className="flex gap-2">
+          <Link href="/booking" className="rounded-lg border px-3 py-1 text-sm">
+            Cek booking
+          </Link>
+          <button type="button" onClick={reset} disabled={busy} className="rounded-lg border px-3 py-1 text-sm">
+            Chat baru
+          </button>
+        </div>
       </header>
       <p className="text-sm text-slate-500">
         Demo portofolio: maskapai, jadwal, harga, dan pembayaran fiktif. Gunakan nama dummy; isi chat
-        diproses Gemini API. Untuk usia 18 tahun ke atas. “Chat baru” menghapus akses ke booking
-        sebelumnya.
+        diproses Gemini API. Untuk usia 18 tahun ke atas. Setelah “Chat baru”, booking bisa dibuka
+        lagi lewat “Cek booking”.
       </p>
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite">

@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
+import aftersales
 import chat
 from agent import create_client
 from bookings import BookingError, Bookings
@@ -129,6 +130,54 @@ def release(session: str = Depends(session_id)):
 @app.post("/api/bookings/{code}/pay")
 def pay(code: str, body: Payment, session: str = Depends(session_id)):
     return with_bookings(session, lambda b: b.pay(code, body.names, body.accept_exit_row))
+
+
+class Lookup(BaseModel):
+    code: str
+    last_name: str
+
+
+class SeatChange(BaseModel):
+    old_seat: str
+    new_seat: str
+
+
+class ChangeConfirm(BaseModel):
+    accept_exit_row: bool = False
+
+
+class Cancellation(BaseModel):
+    reason: str
+
+
+@app.post("/api/lookup")
+def find_booking(body: Lookup, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: aftersales.lookup(b, body.code, body.last_name))
+
+
+@app.post("/api/bookings/{code}/seat-change")
+def propose_change(code: str, body: SeatChange, session: str = Depends(session_id)):
+    return with_bookings(
+        session,
+        lambda b: aftersales.propose_seat_change(b, code, body.old_seat, body.new_seat),
+    )
+
+
+@app.post("/api/bookings/{code}/seat-change/confirm")
+def confirm_change(code: str, body: ChangeConfirm, session: str = Depends(session_id)):
+    return with_bookings(
+        session, lambda b: aftersales.confirm_seat_change(b, code, body.accept_exit_row)
+    )
+
+
+@app.delete("/api/bookings/{code}/seat-change")
+def discard_change(code: str, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: aftersales.discard_seat_change(b, code))
+
+
+@app.post("/api/bookings/{code}/cancel-request")
+def cancel_request(code: str, body: Cancellation, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: aftersales.request_cancellation(b, code, body.reason))
 
 
 @app.post("/api/reset")

@@ -2,7 +2,7 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 2 (lokal)
+## Status: Sprint 3
 
 Cari penerbangan, info dan rekomendasi kursi, peta kursi interaktif, tahan kursi 10 menit,
 pembayaran **simulasi**, dan kode booking. Mendukung SQLite (lokal) dan PostgreSQL (Neon).
@@ -14,7 +14,27 @@ Aturan booking:
 - Pembayaran hanya lewat tombol. Agent tidak punya tool bayar.
 - Nama penumpang diisi di formulir dan tidak dikirim ke model.
 - Kursi pintu darurat tidak bisa ditahan agent dan butuh persetujuan saat bayar.
-- Booking terikat pada sesi browser (cookie, 24 jam).
+- Booking terikat pada sesi browser (cookie, 24 jam). Sesi lain bisa membukanya di `/booking`
+  dengan kode dan nama belakang (maksimal 10 percobaan per sesi dan 200 total per jam).
+- Ganti kursi: diusulkan agent atau formulir, diterapkan hanya lewat tombol konfirmasi, sampai
+  1 jam sebelum berangkat. Selisih lebih mahal "dibayar" (simulasi), lebih murah hangus.
+- Pembatalan hanya diajukan; keputusan oleh admin.
+
+## Admin (terminal)
+
+```powershell
+cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python admin.py
+```
+
+```powershell
+.\.venv\Scripts\python admin.py setujui KODE
+```
+
+```powershell
+.\.venv\Scripts\python admin.py tolak KODE
+```
+
+Untuk data produksi, set `$env:FLY_DATABASE_URL` ke koneksi Neon lebih dulu.
 
 ## Arsitektur
 
@@ -128,6 +148,8 @@ Catatan:
 | `api/schedule.py` | Jadwal simulasi 14 hari |
 | `api/tools.py` | Tools agent |
 | `api/bookings.py` | Tahan kursi, pembayaran simulasi, kode booking |
+| `api/aftersales.py` | Cek booking, ganti kursi, pembatalan |
+| `api/admin.py` | Alat admin terminal |
 | `api/agent.py` | Agent loop dan system prompt |
 | `api/chat.py` | Sesi, riwayat, batas pemakaian |
 | `api/main.py` | Endpoint FastAPI |
