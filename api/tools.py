@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 import aftersales
+import auth
 import checkin
 import retrieval
 import seats
@@ -10,6 +11,10 @@ from bookings import BookingError, Bookings
 from schedule import AIRPORTS, local_now
 
 PREFERENCES = ("any", "window", "aisle")
+BOOKING_TOOLS = {  # butuh hak "book"; tool lain boleh dipakai tamu
+    "hold_seats", "get_booking", "cancel_hold", "propose_seat_change",
+    "request_cancellation", "propose_extras",
+}
 
 
 def _airport(value: str) -> str | None:
@@ -26,7 +31,12 @@ def _for_model(booking: dict) -> dict:
 
 
 class FlightTools:
-    def __init__(self, conn, now: datetime | None = None, session_id: str = "", embedder=None):
+    def __init__(
+        self, conn, now: datetime | None = None, session_id: str = "", embedder=None,
+        role: str = "guest",
+    ):
+        """session_id = pemilik data (akun atau sesi). role berasal dari server, bukan dari chat."""
+        self.role = role
         self.conn = conn
         self.embedder = embedder  # tanpa embedder, pencarian aturan memakai kata kunci
         self.now = now  # hanya diisi saat tes
@@ -222,6 +232,10 @@ class FlightTools:
         }
         if name not in tools:
             return {"error": f"Tool tidak dikenal: {name}"}
+        if name in BOOKING_TOOLS and not auth.allowed(self.role, "book"):
+            if self.role == "guest":
+                return {"error": "Pengguna belum login", "login_required": True}
+            return {"error": "Akun petugas tidak bisa memesan. Gunakan akun penumpang."}
         arguments = dict(arguments or {})
         if name == "search_flights" and "date" in arguments:
             arguments["date_"] = arguments.pop("date")

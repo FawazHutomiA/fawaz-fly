@@ -13,7 +13,7 @@ import seats
 from bookings import HOLD_MINUTES, BookingError, Bookings
 from db import connect
 from schedule import ensure_schedule
-from test_api import NOW, TODAY, FakeClient, say
+from test_api import NOW, TODAY, FakeClient, say, sign_in
 from tools import FlightTools
 
 try:
@@ -120,7 +120,7 @@ class BookingTests(unittest.TestCase):
 
     def test_exit_row_needs_consent_and_agent_cannot_take_it(self):
         seat = free_seats(self.conn, 1, exit_row=True)
-        tools = FlightTools(self.conn, NOW, "a")
+        tools = FlightTools(self.conn, NOW, "a", role="passenger")
         self.assertIn("error", tools.run("hold_seats", {"flight_id": FLIGHT, "seat_numbers": seat}))
         held = self.mine.hold(FLIGHT, seat)
         with self.assertRaises(BookingError):
@@ -128,7 +128,7 @@ class BookingTests(unittest.TestCase):
         self.assertEqual(self.mine.pay(held["code"], self.names(held), True)["status"], "paid")
 
     def test_agent_tools(self):
-        tools = FlightTools(self.conn, NOW, "a")
+        tools = FlightTools(self.conn, NOW, "a", role="passenger")
         seat = free_seats(self.conn, 1)
         held = tools.run("hold_seats", {"flight_id": FLIGHT, "seat_numbers": seat})["booking"]
         view = tools.seat_map_view(FLIGHT)["seats"]
@@ -223,6 +223,7 @@ class BookingHttpTests(unittest.TestCase):
             env = {"DB_PATH": path, "GEMINI_API_KEY": "fake"}
             fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
             with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
+                sign_in(http)
                 conn = main.database()
                 flight, = conn.execute(
                     "SELECT id FROM flights ORDER BY date DESC LIMIT 1"
@@ -238,7 +239,9 @@ class BookingHttpTests(unittest.TestCase):
                 self.assertEqual(paid.json()["status"], "paid")
                 self.assertEqual(http.get("/api/bookings").json()["bookings"][0]["code"], code)
                 self.assertEqual(http.post("/api/reset").status_code, 200)
-                self.assertEqual(http.get("/api/bookings").json(), {"bookings": []})
+                self.assertEqual(http.get("/api/bookings").json()["bookings"][0]["code"], code)
+                http.post("/api/auth/logout")
+                self.assertEqual(http.get("/api/bookings").status_code, 401)
 
 
 if __name__ == "__main__":

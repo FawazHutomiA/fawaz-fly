@@ -87,7 +87,7 @@ class CheckInTests(unittest.TestCase):
 
     def test_agent_cannot_check_in_and_sees_no_private_data(self):
         checkin.check_in(self.at(OPEN), self.code, True)
-        tools = FlightTools(self.conn, OPEN, "owner")
+        tools = FlightTools(self.conn, OPEN, "owner", role="passenger")
         self.assertIn("Tool tidak dikenal", tools.run("check_in", {})["error"])
         shown = json.dumps(tools.run("get_booking", {}))
         self.assertNotIn("Sari", shown)
@@ -136,7 +136,7 @@ class ExtrasTests(unittest.TestCase):
             )
 
     def test_agent_can_only_propose(self):
-        tools = FlightTools(self.conn, NOW, "owner")
+        tools = FlightTools(self.conn, NOW, "owner", role="passenger")
         result = tools.run(
             "propose_extras",
             {"code": self.code, "seat": self.seat, "baggage_kg": 5, "meal": "none"},

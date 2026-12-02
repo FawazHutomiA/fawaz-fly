@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { AccountButton, useAuth } from "@/components/Auth";
 import BookingPanel from "@/components/BookingPanel";
 import FlightList from "@/components/FlightList";
 import SeatMap from "@/components/SeatMap";
@@ -21,12 +22,18 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [seatFlight, setSeatFlight] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
+  const isPassenger = user?.role === "passenger";
 
   const refreshBookings = useCallback(() => {
+    if (!isPassenger) {
+      setBookings([]);
+      return;
+    }
     api<{ bookings: Booking[] }>("/api/bookings")
       .then((data) => setBookings(data.bookings))
       .catch(() => {}); // chat tetap bisa dipakai; dicoba lagi pada aksi berikutnya
-  }, []);
+  }, [isPassenger]);
 
   useEffect(refreshBookings, [refreshBookings]);
 
@@ -61,7 +68,6 @@ export default function Home() {
     try {
       await api("/api/reset", "POST");
       setMessages([]);
-      setBookings([]);
     } catch (error) {
       setMessages((m) => [...m, { from: "bot", text: "Gagal: " + (error as Error).message }]);
     }
@@ -83,12 +89,13 @@ export default function Home() {
           <button type="button" onClick={reset} disabled={busy} className="rounded-lg border px-3 py-1 text-sm">
             Chat baru
           </button>
+          <AccountButton onLogout={() => setMessages([])} />
         </div>
       </header>
       <p className="text-sm text-slate-500">
         Demo portofolio: maskapai, jadwal, harga, dan pembayaran fiktif. Gunakan nama dummy; isi chat
-        diproses Gemini API. Untuk usia 18 tahun ke atas. Setelah “Chat baru”, booking bisa dibuka
-        lagi lewat “Cek booking”.
+        diproses Gemini API. Untuk usia 18 tahun ke atas. Cari dan tanya tanpa akun; memesan perlu
+        masuk.
       </p>
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite">
@@ -166,11 +173,22 @@ export default function Home() {
 
 /** Kartu penerbangan dan tombol peta kursi, diambil dari hasil tool (bukan dari teks model). */
 function Cards({ trace, onShowSeats }: { trace: TraceItem[]; onShowSeats: (id: string) => void }) {
+  const { user, openLogin } = useAuth();
+  const needsLogin = !user && trace.some((t) => t.result.login_required);
   const flights = trace.flatMap((t) => t.result.flights ?? []);
   const seatIds = [...new Set(trace.flatMap((t) => (t.result.flight_id ? [t.result.flight_id] : [])))];
 
   return (
     <>
+      {needsLogin && (
+        <button
+          type="button"
+          onClick={openLogin}
+          className="self-start rounded-lg bg-sky-700 px-3 py-1.5 text-sm text-white"
+        >
+          Masuk atau daftar untuk melanjutkan
+        </button>
+      )}
       {flights.length > 0 && <FlightList flights={flights} onShowSeats={onShowSeats} />}
       {seatIds.map((id) => (
         <button

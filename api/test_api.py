@@ -49,6 +49,12 @@ def say(text):
     return SimpleNamespace(steps=[Step(type="model_output")], output_text=text)
 
 
+def sign_in(http):
+    """Login sebagai akun demo baru pada TestClient."""
+    http.headers["x-fawazfly"] = "1"
+    assert http.post("/api/auth/demo").status_code == 200
+
+
 def fresh_db():
     conn = connect()
     ensure_schedule(conn, TODAY)
@@ -171,7 +177,7 @@ class ChatTests(unittest.TestCase):
         for text in (" ", "a" * (chat.MAX_LENGTH + 1)):
             with self.assertRaises(chat.Rejected):
                 chat.handle(self.conn, FakeClient(), self.session, text)
-        with mock.patch.object(chat, "MAX_PER_SESSION_PER_HOUR", 1):
+        with mock.patch.object(chat, "MAX_GUEST_PER_HOUR", 1):
             chat.handle(self.conn, FakeClient(say("ok")), self.session, "a")
             with self.assertRaises(chat.Rejected):
                 chat.handle(self.conn, FakeClient(say("ok")), self.session, "b")
@@ -188,6 +194,7 @@ class HttpTests(unittest.TestCase):
             env = {"DB_PATH": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
             with mock.patch.dict(os.environ, env), mock.patch.object(main, "create_client", lambda: fake):
                 with TestClient(main.app) as http:
+                    http.headers["x-fawazfly"] = "1"
                     r = http.post("/api/chat", json={"message": "halo"})
                     self.assertEqual(r.json()["reply"], "Halo!")
                     self.assertIn("HttpOnly", r.headers["set-cookie"])

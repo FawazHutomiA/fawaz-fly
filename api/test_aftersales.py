@@ -11,7 +11,7 @@ import aftersales
 from bookings import BookingError, Bookings
 from db import connect
 from schedule import ensure_schedule
-from test_api import NOW, TODAY, FakeClient, say
+from test_api import NOW, TODAY, FakeClient, say, sign_in
 from test_booking import FLIGHT, free_seats
 from tools import FlightTools
 
@@ -134,7 +134,7 @@ class AfterSalesTests(unittest.TestCase):
             self.assertIn(seat, free_seats(self.conn, 200))
 
     def test_agent_can_only_propose(self):
-        tools = FlightTools(self.conn, NOW, "owner")
+        tools = FlightTools(self.conn, NOW, "owner", role="passenger")
         old, new = self.booking["seats"][0], free_seats(self.conn, 1)[0]
         result = tools.run(
             "propose_seat_change", {"code": self.code, "old_seat": old, "new_seat": new}
@@ -143,7 +143,7 @@ class AfterSalesTests(unittest.TestCase):
         self.assertEqual(result["booking"]["seats"], self.booking["seats"])
         for forbidden in ("confirm_seat_change", "lookup", "resolve_cancellation", "pay"):
             self.assertIn("Tool tidak dikenal", tools.run(forbidden, {})["error"])
-        stranger = FlightTools(self.conn, NOW, "stranger")
+        stranger = FlightTools(self.conn, NOW, "stranger", role="passenger")
         self.assertIn("error", stranger.run("request_cancellation", {"code": self.code, "reason": "iseng"}))
 
 
@@ -198,6 +198,7 @@ class AfterSalesHttpTests(unittest.TestCase):
             env = {"DB_PATH": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
             fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
             with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
+                sign_in(http)
                 conn = main.database()
                 flight = conn.execute("SELECT id FROM flights ORDER BY date DESC LIMIT 1").fetchone()[0]
                 conn.close()
@@ -206,6 +207,8 @@ class AfterSalesHttpTests(unittest.TestCase):
                 code = http.post("/api/holds", json={"flight_id": flight, "seats": free[:1]}).json()["code"]
                 http.post(f"/api/bookings/{code}/pay", json={"names": {free[0]: "Dewi Lestari"}})
                 http.cookies.clear()
+                self.assertEqual(http.get("/api/bookings").status_code, 401)
+                sign_in(http)  # akun lain
                 self.assertEqual(http.get("/api/bookings").json(), {"bookings": []})
                 wrong = http.post("/api/lookup", json={"code": code, "last_name": "x"})
                 self.assertEqual(wrong.status_code, 409)

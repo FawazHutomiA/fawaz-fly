@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { AccountButton, useAuth } from "@/components/Auth";
 import BookingPanel from "@/components/BookingPanel";
 import { api } from "@/lib/api";
 import type { Booking } from "@/lib/types";
@@ -14,6 +15,8 @@ export default function CheckBooking() {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { user, ready, openLogin } = useAuth();
+  const isPassenger = user?.role === "passenger";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -42,11 +45,30 @@ export default function CheckBooking() {
     <main className="mx-auto flex max-w-2xl flex-col gap-3 p-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold">✈️ Cek booking</h1>
-        <Link href="/" className="rounded-lg border px-3 py-1 text-sm">
-          Kembali ke chat
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/" className="rounded-lg border px-3 py-1 text-sm">
+            Kembali ke chat
+          </Link>
+          <AccountButton onLogout={() => setBooking(null)} />
+        </div>
       </header>
-      <form onSubmit={submit} className="flex flex-col gap-2">
+      {ready && !isPassenger && (
+        <p className="text-sm">
+          {user ? (
+            "Cek booking hanya untuk akun penumpang."
+          ) : (
+            <button type="button" onClick={openLogin} className="underline">
+              Masuk atau daftar untuk membuka booking.
+            </button>
+          )}
+        </p>
+      )}
+      {isPassenger && (
+        <p className="text-sm text-slate-500">
+          Booking yang ditemukan akan ditautkan ke akun Anda.
+        </p>
+      )}
+      <form onSubmit={submit} className={isPassenger ? "flex flex-col gap-2" : "hidden"}>
         <input
           required
           maxLength={6}
@@ -74,7 +96,9 @@ export default function CheckBooking() {
           {error}
         </p>
       )}
-      {booking && <BookingPanel key={booking.code} booking={booking} onChange={refresh} />}
+      {isPassenger && booking && (
+        <BookingPanel key={booking.code} booking={booking} onChange={refresh} />
+      )}
     </main>
   );
 }

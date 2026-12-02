@@ -91,6 +91,29 @@ CREATE TABLE IF NOT EXISTS extra_proposals (
     price INTEGER NOT NULL,
     expires TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('passenger', 'staff', 'admin')),
+    created TEXT NOT NULL,
+    disabled INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id),
+    expires TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS auth_events (
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_events_created ON auth_events (kind, created);
+CREATE TABLE IF NOT EXISTS chat_owners (
+    session_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS policy_vectors (
     source_id TEXT PRIMARY KEY,
     digest TEXT NOT NULL,

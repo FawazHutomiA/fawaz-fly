@@ -1,0 +1,232 @@
+"""Akun, password, sesi login, peran, dan hak akses. Tidak bergantung pada FastAPI.
+
+Tidak ada email atau data pribadi: cukup username dan password.
+"""
+
+import hashlib
+import hmac
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from db import CONFLICT_ERRORS
+
+ROLES = ("passenger", "staff", "admin")
+PERMISSIONS = {
+    "guest": {"browse"},
+    "passenger": {"browse", "book"},
+    "staff": {"browse", "handle_requests"},
+    "admin": {"browse", "handle_requests", "manage"},
+}
+USERNAME = re.compile(r"[a-z0-9_-]{3,20}")
+MIN_PASSWORD, MAX_PASSWORD = 8, 72
+SESSION_DAYS = 7
+MAX_FAILURES_PER_USER = 5  # per 15 menit
+MAX_FAILURES_TOTAL = 100  # per 15 menit
+MAX_REGISTRATIONS_PER_DAY = 100
+MAX_DEMO_PER_DAY = 100
+DEMO_PREFIX = "demo-"
+SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
+
+
+class AuthError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def allowed(role: str, permission: str) -> bool:
+    return permission in PERMISSIONS.get(role, set())
+
+
+def role_of(user: dict | None) -> str:
+    return user["role"] if user else "guest"
+
+
+def owner_of(user: dict | None, session_id: str) -> str:
+    """Pemilik data: akun jika login, selain itu sesi browser."""
+    return f"user:{user['id']}" if user else session_id
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _now(now: datetime | None) -> datetime:
+    return now or datetime.now(timezone.utc)
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def password_matches(password: str, stored: str) -> bool:
+    _, salt, digest = stored.split("$")
+    actual = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **SCRYPT)
+    return hmac.compare_digest(actual, bytes.fromhex(digest))
+
+
+# Dipakai saat username tidak ada agar waktu respons tidak membocorkan keberadaan akun.
+_DUMMY_HASH = hash_password(secrets.token_hex(16))
+
+
+def _check_password(password: str) -> None:
+    if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+        raise AuthError(400, f"Password {MIN_PASSWORD} sampai {MAX_PASSWORD} karakter")
+
+
+def _count(conn, kind: str, since: datetime, key: str | None = None) -> int:
+    sql = "SELECT COUNT(*) FROM auth_events WHERE kind = ? AND created > ?"
+    params = [kind, _stamp(since)]
+    if key is not None:
+        sql += " AND key = ?"
+        params.append(key)
+    return conn.execute(sql, params).fetchone()[0]
+
+
+def _record(conn, kind: str, key: str, now: datetime) -> None:
+    with conn:
+        conn.execute("INSERT INTO auth_events VALUES (?, ?, ?)", (kind, key, _stamp(now)))
+
+
+def create_user(conn, username: str, password: str, role: str, now: datetime | None = None) -> dict:
+    """Dipakai skrip admin dan pendaftaran. Validasi peran dilakukan di sini."""
+    username = str(username).strip().lower()
+    if not USERNAME.fullmatch(username):
+        raise AuthError(400, "Username 3-20 karakter: huruf kecil, angka, - atau _")
+    _check_password(password)
+    if role not in ROLES:
+        raise AuthError(400, "Peran tidak dikenal")
+    user_id = secrets.token_hex(12)
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO users (id, username, password, role, created, disabled) "
+                "VALUES (?, ?, ?, ?, ?, 0)",
+                (user_id, username, hash_password(password), role, _stamp(_now(now))),
+            )
+    except CONFLICT_ERRORS as e:
+        raise AuthError(409, "Username sudah dipakai") from e
+    return {"id": user_id, "username": username, "role": role}
+
+
+def register(conn, username: str, password: str, now: datetime | None = None) -> dict:
+    """Pendaftaran publik: selalu penumpang."""
+    now = _now(now)
+    if str(username).strip().lower().startswith(DEMO_PREFIX):
+        raise AuthError(400, "Awalan demo- dipakai untuk akun demo")
+    if _count(conn, "register", now - timedelta(days=1)) >= MAX_REGISTRATIONS_PER_DAY:
+        raise AuthError(429, "Pendaftaran hari ini sudah penuh. Coba lagi besok.")
+    user = create_user(conn, username, password, "passenger", now)
+    _record(conn, "register", user["username"], now)
+    return user
+
+
+def demo_account(conn, now: datetime | None = None) -> dict:
+    """Akun penumpang sekali klik untuk pengunjung demo. Passwordnya acak dan tidak diberikan."""
+    now = _now(now)
+    if _count(conn, "demo", now - timedelta(days=1)) >= MAX_DEMO_PER_DAY:
+        raise AuthError(429, "Kuota akun demo hari ini habis. Silakan daftar.")
+    name = DEMO_PREFIX + secrets.token_hex(4)
+    user = create_user(conn, name, secrets.token_urlsafe(24), "passenger", now)
+    _record(conn, "demo", name, now)
+    return user
+
+
+def authenticate(conn, username: str, password: str, now: datetime | None = None) -> dict:
+    now = _now(now)
+    username = str(username).strip().lower()[:40]
+    window = now - timedelta(minutes=15)
+    if (
+        _count(conn, "failure", window, username) >= MAX_FAILURES_PER_USER
+        or _count(conn, "failure", window) >= MAX_FAILURES_TOTAL
+    ):
+        raise AuthError(429, "Terlalu banyak percobaan. Coba lagi dalam 15 menit.")
+    row = conn.execute(
+        "SELECT id, password, role, disabled FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    valid = password_matches(str(password)[:MAX_PASSWORD], row[1] if row else _DUMMY_HASH)
+    if not row or not valid or row[3] or len(str(password)) > MAX_PASSWORD:
+        _record(conn, "failure", username, now)
+        raise AuthError(401, "Username atau password salah")
+    return {"id": row[0], "username": username, "role": row[2]}
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def start_session(conn, user_id: str, now: datetime | None = None) -> str:
+    """Kembalikan token untuk cookie; database hanya menyimpan hash-nya."""
+    now = _now(now)
+    token = secrets.token_urlsafe(32)
+    with conn:
+        conn.execute("DELETE FROM auth_sessions WHERE expires <= ?", (_stamp(now),))
+        conn.execute(
+            "INSERT INTO auth_sessions (token, user_id, expires) VALUES (?, ?, ?)",
+            (_token_hash(token), user_id, _stamp(now + timedelta(days=SESSION_DAYS))),
+        )
+    return token
+
+
+def user_for(conn, token: str | None, now: datetime | None = None) -> dict | None:
+    if not token or len(token) > 100:
+        return None
+    row = conn.execute(
+        "SELECT u.id, u.username, u.role FROM auth_sessions s JOIN users u ON u.id = s.user_id "
+        "WHERE s.token = ? AND s.expires > ? AND u.disabled = 0",
+        (_token_hash(token), _stamp(_now(now))),
+    ).fetchone()
+    return dict(zip(("id", "username", "role"), row)) if row else None
+
+
+def end_session(conn, token: str | None) -> None:
+    if token:
+        with conn:
+            conn.execute("DELETE FROM auth_sessions WHERE token = ?", (_token_hash(token),))
+
+
+def set_password(conn, username: str, password: str) -> bool:
+    """Ganti password dan keluarkan semua sesi akun itu."""
+    _check_password(password)
+    username = username.strip().lower()
+    with conn:
+        changed = conn.execute(
+            "UPDATE users SET password = ? WHERE username = ?", (hash_password(password), username)
+        )
+        conn.execute(
+            "DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE username = ?)",
+            (username,),
+        )
+    return changed.rowcount == 1
+
+
+def set_disabled(conn, username: str, disabled: bool) -> bool:
+    username = username.strip().lower()
+    with conn:
+        changed = conn.execute(
+            "UPDATE users SET disabled = ? WHERE username = ?", (int(disabled), username)
+        )
+        if disabled:
+            conn.execute(
+                "DELETE FROM auth_sessions WHERE user_id IN "
+                "(SELECT id FROM users WHERE username = ?)",
+                (username,),
+            )
+    return changed.rowcount == 1
+
+
+def claim_guest_bookings(conn, guest_session: str, user: dict) -> None:
+    """Booking yang dibuat browser ini sebelum ada akun dipindahkan ke akun penumpang."""
+    if user["role"] != "passenger" or not guest_session:
+        return
+    owner = owner_of(user, guest_session)
+    with conn:
+        conn.execute("UPDATE bookings SET session_id = ? WHERE session_id = ?", (owner, guest_session))
+        conn.execute(
+            "UPDATE booking_access SET session_id = ? WHERE session_id = ? AND code NOT IN "
+            "(SELECT code FROM booking_access WHERE session_id = ?)",
+            (owner, guest_session, owner),
+        )

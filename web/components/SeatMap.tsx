@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/Auth";
 import { api } from "@/lib/api";
 import { rupiah, type Flight, type Seat } from "@/lib/types";
 
@@ -21,6 +22,8 @@ export default function SeatMap({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0); // naikkan untuk memuat ulang peta
+  const { user, openLogin } = useAuth();
+  const staff = user !== null && user.role !== "passenger";
 
   useEffect(() => {
     let active = true;
@@ -126,11 +129,17 @@ export default function SeatMap({
           </p>
           <button
             type="button"
-            onClick={hold}
-            disabled={busy || !selected.length}
+            onClick={user ? hold : openLogin}
+            disabled={busy || staff || (user !== null && !selected.length)}
             className="rounded-xl bg-sky-700 px-4 py-2 text-white disabled:opacity-50"
           >
-            {busy ? "Memproses…" : "Tahan kursi 10 menit"}
+            {staff
+              ? "Akun petugas tidak bisa memesan"
+              : !user
+                ? "Masuk untuk menahan kursi"
+                : busy
+                  ? "Memproses…"
+                  : "Tahan kursi 10 menit"}
           </button>
         </footer>
       </section>

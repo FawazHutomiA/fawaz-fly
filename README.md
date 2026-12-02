@@ -2,7 +2,32 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 5
+## Status: Sprint 6A (akun dan hak akses)
+
+| Fitur | Tamu | Penumpang | Staf | Admin |
+|---|:-:|:-:|:-:|:-:|
+| Cari penerbangan, peta kursi, tanya aturan | ya | ya | ya | ya |
+| Tahan, bayar, kelola booking sendiri, check-in | tidak | ya | tidak | tidak |
+
+Hak khusus staf dan admin (dashboard) menyusul di Sprint 6B; saat ini lewat `admin.py`.
+
+- Username dan password, tanpa email. Password di-hash `scrypt`; sesi 7 hari di database.
+- Pendaftaran publik selalu menjadi penumpang. Ada tombol akun demo sekali klik.
+- Hak akses diperiksa server pada endpoint dan tool. Peran tidak pernah diambil dari isi chat.
+- Login dibatasi 5 kegagalan per username dan 100 total per 15 menit.
+- Permintaan yang mengubah data wajib membawa header `x-fawazfly: 1` (perlindungan CSRF).
+- Booking lama milik browser dipindahkan ke akun saat login.
+- Kuota chat: tamu 10 per jam, akun 30 per jam, total 200 per hari.
+
+Akun admin pertama dibuat dari terminal (password diketik di sana):
+
+```powershell
+cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python users.py buat NAMA-ADMIN admin
+```
+
+Untuk produksi: `& "$HOME\Documents\fawaz-fly\api\admin.ps1" akun buat NAMA-ADMIN admin`
+
+## Fitur sebelumnya
 
 - Check-in online 24 jam sampai 1 jam sebelum berangkat, hanya lewat tombol dengan pernyataan
   barang bawaan. Setelah check-in, kursi tidak bisa diganti.

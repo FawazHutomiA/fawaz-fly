@@ -7,10 +7,12 @@ import os
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 import aftersales
+import auth
 import chat
 import checkin
 from agent import create_client
@@ -46,24 +48,68 @@ def database():
     return conn
 
 
+CLIENT_HEADER = ("x-fawazfly", "1")
+
+
+@app.middleware("http")
+async def require_client_header(request: Request, call_next):
+    """Perlindungan CSRF: situs lain tidak bisa menambah header ini tanpa izin CORS."""
+    name, value = CLIENT_HEADER
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(name) != value:
+        return JSONResponse({"detail": "Permintaan ditolak"}, status_code=403)
+    return await call_next(request)
+
+
+def _set_cookie(response: Response, name: str, value: str, seconds: int) -> None:
+    response.set_cookie(
+        name,
+        value,
+        httponly=True,
+        samesite="lax",
+        max_age=seconds,
+        secure=bool(os.getenv("VERCEL")) or os.getenv("COOKIE_SECURE") == "1",
+    )
+
+
 def session_id(response: Response, session: str | None = Cookie(default=None)) -> str:
     if not chat.valid_session_id(session):
         session = chat.new_session_id()
-        response.set_cookie(
-            "session",
-            session,
-            httponly=True,
-            samesite="lax",
-            max_age=86400,
-            secure=bool(os.getenv("VERCEL")) or os.getenv("COOKIE_SECURE") == "1",
-        )
+        _set_cookie(response, "session", session, 86400)
     return session
 
 
-def with_bookings(session: str, action):
+def current_user(auth_token: str | None = Cookie(default=None, alias="auth")) -> dict | None:
+    if not auth_token:
+        return None
     conn = database()
     try:
-        return action(Bookings(conn, session))
+        return auth.user_for(conn, auth_token)
+    finally:
+        conn.close()
+
+
+def require(permission: str):
+    """Dependency: 401 jika belum login, 403 jika peran tidak berhak."""
+
+    def check(user: dict | None = Depends(current_user)) -> dict:
+        if not user:
+            raise HTTPException(401, "Silakan masuk dulu")
+        if not auth.allowed(user["role"], permission):
+            raise HTTPException(403, "Akun Anda tidak punya akses ke fitur ini")
+        return user
+
+    return check
+
+
+def passenger(user: dict = Depends(require("book"))) -> str:
+    """Pemilik booking untuk endpoint penumpang."""
+    return auth.owner_of(user, "")
+
+
+def with_bookings(owner: str, action):
+    conn = database()
+    try:
+        return action(Bookings(conn, owner))
     except BookingError as e:
         raise HTTPException(409, str(e)) from e
     finally:
@@ -89,12 +135,68 @@ def health():
     return {"ok": True}
 
 
+class Credentials(BaseModel):
+    username: str
+    password: str
+
+
+def sign_in(response: Response, guest_session: str, action) -> dict:
+    """Jalankan daftar, masuk, atau akun demo, lalu mulai sesi login."""
+    conn = database()
+    try:
+        user = action(conn)
+        token = auth.start_session(conn, user["id"])
+        auth.claim_guest_bookings(conn, guest_session, user)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.message) from e
+    finally:
+        conn.close()
+    _set_cookie(response, "auth", token, auth.SESSION_DAYS * 86400)
+    return {"user": {"username": user["username"], "role": user["role"]}}
+
+
+@app.post("/api/auth/register")
+def register(body: Credentials, response: Response, session: str = Depends(session_id)):
+    return sign_in(response, session, lambda c: auth.register(c, body.username, body.password))
+
+
+@app.post("/api/auth/login")
+def login(body: Credentials, response: Response, session: str = Depends(session_id)):
+    return sign_in(response, session, lambda c: auth.authenticate(c, body.username, body.password))
+
+
+@app.post("/api/auth/demo")
+def demo_login(response: Response, session: str = Depends(session_id)):
+    return sign_in(response, session, auth.demo_account)
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, auth_token: str | None = Cookie(default=None, alias="auth")):
+    conn = database()
+    try:
+        auth.end_session(conn, auth_token)
+    finally:
+        conn.close()
+    response.delete_cookie("auth")
+    response.delete_cookie("session")  # percakapan tidak diwariskan ke pengguna berikutnya
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def me(user: dict | None = Depends(current_user)):
+    return {"user": {"username": user["username"], "role": user["role"]} if user else None}
+
+
 @app.post("/api/chat")
-def send(body: Message, session: str = Depends(session_id)):
+def send(
+    body: Message,
+    session: str = Depends(session_id),
+    user: dict | None = Depends(current_user),
+):
     with lock:
         conn = database()
         try:
-            return chat.handle(conn, app.state.client, session, body.message)
+            return chat.handle(conn, app.state.client, session, body.message, user)
         except chat.Rejected as e:
             raise HTTPException(e.status, e.message) from e
         finally:
@@ -102,10 +204,14 @@ def send(body: Message, session: str = Depends(session_id)):
 
 
 @app.get("/api/flights/{flight_id}/seats")
-def seat_map(flight_id: str, session: str = Depends(session_id)):
+def seat_map(
+    flight_id: str,
+    session: str = Depends(session_id),
+    user: dict | None = Depends(current_user),
+):
     conn = database()
     try:
-        view = FlightTools(conn, session_id=session).seat_map_view(flight_id)
+        view = FlightTools(conn, session_id=auth.owner_of(user, session)).seat_map_view(flight_id)
     finally:
         conn.close()
     if "error" in view:
@@ -114,23 +220,23 @@ def seat_map(flight_id: str, session: str = Depends(session_id)):
 
 
 @app.get("/api/bookings")
-def my_bookings(session: str = Depends(session_id)):
-    return {"bookings": with_bookings(session, lambda b: b.mine())}
+def my_bookings(owner: str = Depends(passenger)):
+    return {"bookings": with_bookings(owner, lambda b: b.mine())}
 
 
 @app.post("/api/holds")
-def hold(body: Hold, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: b.hold(body.flight_id, body.seats))
+def hold(body: Hold, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: b.hold(body.flight_id, body.seats))
 
 
 @app.delete("/api/holds")
-def release(session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: b.cancel_hold())
+def release(owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: b.cancel_hold())
 
 
 @app.post("/api/bookings/{code}/pay")
-def pay(code: str, body: Payment, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: b.pay(code, body.names, body.accept_exit_row))
+def pay(code: str, body: Payment, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: b.pay(code, body.names, body.accept_exit_row))
 
 
 class Lookup(BaseModel):
@@ -152,33 +258,33 @@ class Cancellation(BaseModel):
 
 
 @app.post("/api/lookup")
-def find_booking(body: Lookup, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: aftersales.lookup(b, body.code, body.last_name))
+def find_booking(body: Lookup, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: aftersales.lookup(b, body.code, body.last_name))
 
 
 @app.post("/api/bookings/{code}/seat-change")
-def propose_change(code: str, body: SeatChange, session: str = Depends(session_id)):
+def propose_change(code: str, body: SeatChange, owner: str = Depends(passenger)):
     return with_bookings(
-        session,
+        owner,
         lambda b: aftersales.propose_seat_change(b, code, body.old_seat, body.new_seat),
     )
 
 
 @app.post("/api/bookings/{code}/seat-change/confirm")
-def confirm_change(code: str, body: ChangeConfirm, session: str = Depends(session_id)):
+def confirm_change(code: str, body: ChangeConfirm, owner: str = Depends(passenger)):
     return with_bookings(
-        session, lambda b: aftersales.confirm_seat_change(b, code, body.accept_exit_row)
+        owner, lambda b: aftersales.confirm_seat_change(b, code, body.accept_exit_row)
     )
 
 
 @app.delete("/api/bookings/{code}/seat-change")
-def discard_change(code: str, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: aftersales.discard_seat_change(b, code))
+def discard_change(code: str, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: aftersales.discard_seat_change(b, code))
 
 
 @app.post("/api/bookings/{code}/cancel-request")
-def cancel_request(code: str, body: Cancellation, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: aftersales.request_cancellation(b, code, body.reason))
+def cancel_request(code: str, body: Cancellation, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: aftersales.request_cancellation(b, code, body.reason))
 
 
 class CheckIn(BaseModel):
@@ -192,30 +298,29 @@ class Extras(BaseModel):
 
 
 @app.post("/api/bookings/{code}/check-in")
-def do_check_in(code: str, body: CheckIn, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: checkin.check_in(b, code, body.declare_safe))
+def do_check_in(code: str, body: CheckIn, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: checkin.check_in(b, code, body.declare_safe))
 
 
 @app.post("/api/bookings/{code}/extras")
-def propose_extra(code: str, body: Extras, session: str = Depends(session_id)):
+def propose_extra(code: str, body: Extras, owner: str = Depends(passenger)):
     return with_bookings(
-        session, lambda b: checkin.propose_extras(b, code, body.seat, body.baggage_kg, body.meal)
+        owner, lambda b: checkin.propose_extras(b, code, body.seat, body.baggage_kg, body.meal)
     )
 
 
 @app.post("/api/bookings/{code}/extras/confirm")
-def confirm_extra(code: str, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: checkin.confirm_extras(b, code))
+def confirm_extra(code: str, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: checkin.confirm_extras(b, code))
 
 
 @app.delete("/api/bookings/{code}/extras")
-def discard_extra(code: str, session: str = Depends(session_id)):
-    return with_bookings(session, lambda b: checkin.discard_extras(b, code))
+def discard_extra(code: str, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: checkin.discard_extras(b, code))
 
 
 @app.post("/api/reset")
-def reset(response: Response, session: str | None = Cookie(default=None)):
-    if chat.valid_session_id(session):
-        with_bookings(session, lambda b: b.cancel_hold())  # jangan tinggalkan kursi tertahan
+def reset(response: Response):
+    """Chat baru. Booking milik akun, jadi tidak ada yang dilepas."""
     response.delete_cookie("session")
     return {"ok": True}

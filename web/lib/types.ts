@@ -54,7 +54,7 @@ export const mealName = (meal: string) => MEALS[meal]?.split(" (")[0] ?? meal;
 export type TraceItem = {
   tool: string;
   arguments: Record<string, unknown>;
-  result: { flights?: Flight[]; flight_id?: string; error?: string };
+  result: { flights?: Flight[]; flight_id?: string; error?: string; login_required?: boolean };
 };
 
 export type Source = { number: number; source_id: string; title: string; text: string };

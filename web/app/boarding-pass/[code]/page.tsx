@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import qrcode from "qrcode-generator";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/Auth";
 import { api } from "@/lib/api";
 import { mealName, type Booking } from "@/lib/types";
 
@@ -19,19 +20,22 @@ export default function BoardingPass() {
   const code = String(useParams<{ code: string }>().code).toUpperCase();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [message, setMessage] = useState("Memuat…");
+  const { user, ready, openLogin } = useAuth();
 
   useEffect(() => {
+    setBooking(null);
+    if (!ready || user?.role !== "passenger") return;
     api<{ bookings: Booking[] }>("/api/bookings")
       .then(({ bookings }) => {
         const found = bookings.find((b) => b.code === code);
         if (found?.boarding_passes.length) setBooking(found);
         else
           setMessage(
-            "Boarding pass tidak tersedia di sesi ini. Buka booking lewat Cek booking, lalu check-in.",
+            "Boarding pass tidak tersedia di akun ini. Buka booking lewat Cek booking, lalu check-in.",
           );
       })
       .catch((e: Error) => setMessage(e.message));
-  }, [code]);
+  }, [code, ready, user]);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-3 p-4">
@@ -41,7 +45,13 @@ export default function BoardingPass() {
           Cek booking
         </Link>
       </header>
-      {!booking && <p className="text-sm">{message}</p>}
+      {ready && user?.role !== "passenger" ? (
+        <button type="button" onClick={openLogin} className="text-left text-sm underline">
+          Masuk dengan akun penumpang pemilik booking.
+        </button>
+      ) : (
+        !booking && <p className="text-sm">{message}</p>
+      )}
       {booking?.boarding_passes.map((p) => {
         const extra = booking.extras[p.seat];
         return (

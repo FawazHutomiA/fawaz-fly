@@ -2,7 +2,8 @@
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    // x-fawazfly: server menolak permintaan perubahan tanpa header ini (perlindungan CSRF).
+    headers: { "x-fawazfly": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => null);
