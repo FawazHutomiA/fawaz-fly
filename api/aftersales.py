@@ -65,9 +65,15 @@ def _changeable(bookings: Bookings, code: str) -> tuple[dict, int]:
     return booking, fare
 
 
+def _refuse_if_checked_in(booking: dict) -> None:
+    if booking["checked_in"]:
+        raise BookingError("Kursi tidak bisa diganti setelah check-in")
+
+
 def propose_seat_change(bookings: Bookings, code: str, old_seat: str, new_seat: str) -> dict:
     """Simpan usulan. Kursi baru belum ditahan dan booking belum berubah."""
     booking, fare = _changeable(bookings, code)
+    _refuse_if_checked_in(booking)
     old = str(old_seat).strip().upper()
     new = seats.seat_info(str(new_seat), fare)
     if old not in booking["seats"]:
@@ -106,6 +112,7 @@ def discard_seat_change(bookings: Bookings, code: str) -> dict:
 def confirm_seat_change(bookings: Bookings, code: str, accept_exit_row: bool = False) -> dict:
     """Terapkan usulan. Hanya dipanggil dari tombol pengguna, bukan oleh agent."""
     booking, _ = _changeable(bookings, code)
+    _refuse_if_checked_in(booking)
     change = booking["pending_change"]
     if not change:
         raise BookingError("Usulan ganti kursi tidak ada atau sudah kedaluwarsa")
@@ -180,5 +187,7 @@ def resolve_cancellation(conn, code: str, approve: bool, now: datetime) -> bool:
             return False
         if approve:
             conn.execute("DELETE FROM taken_seats WHERE booking_code = ?", (code,))
+            conn.execute("DELETE FROM boarding_passes WHERE code = ?", (code,))
+            conn.execute("DELETE FROM extra_proposals WHERE code = ?", (code,))
             conn.execute("UPDATE bookings SET status = 'cancelled' WHERE code = ?", (code,))
     return True

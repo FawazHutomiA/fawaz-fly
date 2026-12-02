@@ -2,7 +2,15 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 4
+## Status: Sprint 5
+
+- Check-in online 24 jam sampai 1 jam sebelum berangkat, hanya lewat tombol dengan pernyataan
+  barang bawaan. Setelah check-in, kursi tidak bisa diganti.
+- Boarding pass per penumpang di `/boarding-pass/KODE`, hanya untuk sesi pemilik booking. QR berisi
+  kode booking, kursi, dan token acak, tanpa nama. Belum ada pemindai atau verifikasi token.
+- Bagasi tambahan (Rp40.000/kg) dan makanan: agent atau formulir mengusulkan, pengguna membayar
+  (simulasi) lewat tombol.
+- Dokumen aturan berubah di sprint ini, jadi skor jawaban di bawah berasal dari versi sebelumnya.
 
 Cari penerbangan, info dan rekomendasi kursi, peta kursi interaktif, tahan kursi 10 menit,
 pembayaran **simulasi**, dan kode booking. Mendukung SQLite (lokal) dan PostgreSQL (Neon).
@@ -210,6 +218,7 @@ Catatan:
 | `api/aftersales.py` | Cek booking, ganti kursi, pembatalan |
 | `api/admin.py` | Alat admin terminal |
 | `api/retrieval.py` | Pencarian aturan dan sitasi |
+| `api/checkin.py` | Check-in, boarding pass, bagasi, makanan |
 | `api/policies/` | Dokumen aturan maskapai |
 | `evals/` | Kasus uji dan skor |
 | `api/agent.py` | Agent loop dan system prompt |

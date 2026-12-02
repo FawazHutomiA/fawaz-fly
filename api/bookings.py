@@ -18,6 +18,8 @@ MAX_SEATS = 4
 MAX_ACTIVE_HOLDS = 50  # semua pengunjung, agar kursi demo tidak diborong
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # tanpa 0/O dan 1/I
 NAME_PATTERN = re.compile(r"[^\W\d_](?:[^\W\d_]|[ .'-]){1,39}")
+CHECKIN_OPENS = timedelta(hours=24)  # sebelum berangkat
+CHECKIN_CLOSES = timedelta(hours=1)
 
 
 class BookingError(Exception):
@@ -199,7 +201,44 @@ class Bookings:
         booking["cancel_request"] = (
             {"status": request[0], "reason": request[1]} if request else None
         )
+        self._add_checkin_and_extras(booking)
         return booking
+
+    def departure(self, booking: dict) -> tuple[datetime, datetime]:
+        """(waktu berangkat, sekarang) dalam waktu setempat bandara asal, tanpa zona."""
+        departs = datetime.strptime(f"{booking['date']} {booking['departs']}", "%Y-%m-%d %H:%M")
+        return departs, local_now(booking["origin"], self._now()).replace(tzinfo=None)
+
+    def _add_checkin_and_extras(self, booking: dict) -> None:
+        code = booking["code"]
+        passes = self.conn.execute(
+            "SELECT b.seat, p.name, b.token FROM boarding_passes b JOIN passengers p "
+            "ON p.booking_code = b.code AND p.seat = b.seat WHERE b.code = ? ORDER BY b.seat",
+            (code,),
+        ).fetchall()
+        departs, now = self.departure(booking)
+        opens, closes = departs - CHECKIN_OPENS, departs - CHECKIN_CLOSES
+        booking["checked_in"] = bool(passes)
+        booking["boarding_passes"] = (
+            [{"seat": s, "name": n, "token": t} for s, n, t in passes]
+            if booking["status"] == "paid"
+            else []
+        )
+        booking["checkin"] = {
+            "open": opens <= now <= closes,
+            "opens_at": f"{opens:%Y-%m-%d %H:%M}",
+            "closes_at": f"{closes:%Y-%m-%d %H:%M}",
+        }
+        rows = self.conn.execute("SELECT seat, baggage_kg, meal FROM extras WHERE code = ?", (code,))
+        booking["extras"] = {s: {"baggage_kg": kg, "meal": meal} for s, kg, meal in rows}
+        row = self.conn.execute(
+            "SELECT seat, baggage_kg, meal, price FROM extra_proposals "
+            "WHERE code = ? AND session_id = ? AND expires > ?",
+            (code, self.session_id, _stamp(self._now())),
+        ).fetchone()
+        booking["pending_extras"] = (
+            dict(zip(("seat", "baggage_kg", "meal", "price"), row)) if row else None
+        )
 
     def mine(self) -> list[dict]:
         """Tahanan, booking lunas, dan booking yang dibatalkan admin, terbaru dulu."""

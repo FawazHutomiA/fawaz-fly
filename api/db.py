@@ -68,6 +68,29 @@ CREATE TABLE IF NOT EXISTS cancel_requests (
     created TEXT NOT NULL,
     resolved TEXT
 );
+CREATE TABLE IF NOT EXISTS boarding_passes (
+    code TEXT NOT NULL REFERENCES bookings (code),
+    seat TEXT NOT NULL,
+    token TEXT NOT NULL,
+    issued TEXT NOT NULL,
+    PRIMARY KEY (code, seat)
+);
+CREATE TABLE IF NOT EXISTS extras (
+    code TEXT NOT NULL REFERENCES bookings (code),
+    seat TEXT NOT NULL,
+    baggage_kg INTEGER NOT NULL DEFAULT 0,
+    meal TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (code, seat)
+);
+CREATE TABLE IF NOT EXISTS extra_proposals (
+    code TEXT PRIMARY KEY REFERENCES bookings (code),
+    session_id TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    baggage_kg INTEGER NOT NULL,
+    meal TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    expires TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS policy_vectors (
     source_id TEXT PRIMARY KEY,
     digest TEXT NOT NULL,

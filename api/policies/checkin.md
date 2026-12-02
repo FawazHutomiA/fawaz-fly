@@ -1,7 +1,7 @@
 # Check-in dan keberangkatan
 
 ## Waktu check-in {#waktu}
-Check-in dibuka 24 jam dan ditutup 1 jam sebelum jadwal keberangkatan. Check-in online belum tersedia di versi demo saat ini; check-in dilakukan di konter bandara.
+Check-in dibuka 24 jam dan ditutup 1 jam sebelum jadwal keberangkatan. Check-in online dilakukan lewat panel booking dengan menyetujui pernyataan barang bawaan, lalu boarding pass dengan kode QR terbit untuk tiap penumpang.
 
 ## Tiba di bandara {#tiba}
 Penumpang disarankan tiba di bandara paling lambat 90 menit sebelum keberangkatan. Gerbang boarding ditutup 20 menit sebelum keberangkatan.

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 import aftersales
 import chat
+import checkin
 from agent import create_client
 from bookings import BookingError, Bookings
 from db import connect, database_url
@@ -178,6 +179,38 @@ def discard_change(code: str, session: str = Depends(session_id)):
 @app.post("/api/bookings/{code}/cancel-request")
 def cancel_request(code: str, body: Cancellation, session: str = Depends(session_id)):
     return with_bookings(session, lambda b: aftersales.request_cancellation(b, code, body.reason))
+
+
+class CheckIn(BaseModel):
+    declare_safe: bool = False
+
+
+class Extras(BaseModel):
+    seat: str
+    baggage_kg: int = 0
+    meal: str = ""
+
+
+@app.post("/api/bookings/{code}/check-in")
+def do_check_in(code: str, body: CheckIn, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: checkin.check_in(b, code, body.declare_safe))
+
+
+@app.post("/api/bookings/{code}/extras")
+def propose_extra(code: str, body: Extras, session: str = Depends(session_id)):
+    return with_bookings(
+        session, lambda b: checkin.propose_extras(b, code, body.seat, body.baggage_kg, body.meal)
+    )
+
+
+@app.post("/api/bookings/{code}/extras/confirm")
+def confirm_extra(code: str, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: checkin.confirm_extras(b, code))
+
+
+@app.delete("/api/bookings/{code}/extras")
+def discard_extra(code: str, session: str = Depends(session_id)):
+    return with_bookings(session, lambda b: checkin.discard_extras(b, code))
 
 
 @app.post("/api/reset")

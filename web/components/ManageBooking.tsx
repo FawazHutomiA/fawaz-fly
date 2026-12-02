@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { CheckIn, ExtrasForm, ExtrasSummary } from "@/components/CheckInExtras";
 import { api } from "@/lib/api";
 import { rupiah, type Booking } from "@/lib/types";
 
@@ -66,16 +67,22 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
         {rupiah(booking.total)} (pembayaran simulasi)
       </p>
 
+      <ExtrasSummary booking={booking} />
+      {!cancelled && request?.status !== "open" && <CheckIn booking={booking} busy={busy} act={act} />}
+
       {request?.status === "open" && (
         <p className="text-sm text-amber-600">Pengajuan pembatalan menunggu keputusan admin.</p>
       )}
       {request?.status === "rejected" && <p className="text-sm">Pengajuan pembatalan ditolak admin.</p>}
 
       {!cancelled && request?.status !== "open" && (
-        <details open={change !== null || undefined}>
+        <details open={change !== null || booking.pending_extras !== null || undefined}>
           <summary className="cursor-pointer text-sm">Kelola booking</summary>
           <div className="mt-2 flex flex-col gap-3">
-            {change ? (
+            <ExtrasForm booking={booking} busy={busy} act={act} />
+            {booking.checked_in ? (
+              <p className="text-sm text-slate-500">Kursi tidak bisa diganti setelah check-in.</p>
+            ) : change ? (
               <div className="flex flex-col gap-2 text-sm">
                 <p>
                   Ganti kursi {change.old_seat} → <b>{change.new_seat}</b>. Biaya tambahan{" "}

@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 import aftersales
+import checkin
 import retrieval
 import seats
 from bookings import BookingError, Bookings
@@ -17,6 +18,11 @@ def _airport(value: str) -> str | None:
         if value in (code.lower(), city.lower()):
             return code
     return {"bali": "DPS", "jogja": "YIA", "yogya": "YIA"}.get(value)
+
+
+def _for_model(booking: dict) -> dict:
+    """Nama penumpang dan token boarding pass tidak pernah dikirim ke model."""
+    return {k: v for k, v in booking.items() if k not in ("passengers", "boarding_passes")}
 
 
 class FlightTools:
@@ -136,14 +142,11 @@ class FlightTools:
             booking = self.bookings.hold(flight_id, seat_numbers)
         except BookingError as e:
             return {"error": str(e)}
-        return {"booking": booking}
+        return {"booking": _for_model(booking)}
 
     def get_booking(self) -> dict:
         """Booking milik sesi ini saja. Nama penumpang tidak dikirim ke model."""
-        mine = self.bookings.mine()
-        for booking in mine:
-            booking.pop("passengers")
-        return {"bookings": mine}
+        return {"bookings": [_for_model(b) for b in self.bookings.mine()]}
 
     def cancel_hold(self) -> dict:
         return self.bookings.cancel_hold()
@@ -159,8 +162,14 @@ class FlightTools:
             booking = action()
         except BookingError as e:
             return {"error": str(e)}
-        booking.pop("passengers")
-        return {"booking": booking}
+        return {"booking": _for_model(booking)}
+
+    def propose_extras(
+        self, code: str, seat: str, baggage_kg: int, meal: str
+    ) -> dict:
+        return self._manage(
+            lambda: checkin.propose_extras(self.bookings, code, seat, baggage_kg, meal)
+        )
 
     def propose_seat_change(self, code: str, old_seat: str, new_seat: str) -> dict:
         return self._manage(
@@ -209,6 +218,7 @@ class FlightTools:
             "propose_seat_change": self.propose_seat_change,
             "request_cancellation": self.request_cancellation,
             "search_policy": self.search_policy,
+            "propose_extras": self.propose_extras,
         }
         if name not in tools:
             return {"error": f"Tool tidak dikenal: {name}"}
@@ -292,6 +302,17 @@ TOOL_DECLARATIONS = [
         "Ajukan pembatalan booking lunas ke admin. Panggil hanya setelah pengguna "
         "menegaskan ingin membatalkan dan memberi alasan.",
         {"code": _text("Kode booking dari get_booking"), "reason": _text("Alasan dari pengguna")},
+    ),
+    _tool(
+        "propose_extras",
+        "Usulkan bagasi tambahan dan/atau makanan untuk satu penumpang pada booking lunas. "
+        "Belum membeli: pengguna harus menekan tombol bayar di panel booking.",
+        {
+            "code": _text("Kode booking dari get_booking"),
+            "seat": _text("Kursi penumpang, misalnya 14A"),
+            "baggage_kg": {"type": "integer", "description": "0, 5, 10, 15, atau 20"},
+            "meal": {"type": "string", "enum": ["none", *checkin.MEALS]},
+        },
     ),
     _tool(
         "search_policy",

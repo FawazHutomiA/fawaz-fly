@@ -37,7 +37,19 @@ export type Booking = {
   passengers: Record<string, string>;
   pending_change: { old_seat: string; new_seat: string; extra: number; exit_row: boolean } | null;
   cancel_request: { status: "open" | "approved" | "rejected"; reason: string } | null;
+  checked_in: boolean;
+  checkin: { open: boolean; opens_at: string; closes_at: string };
+  boarding_passes: { seat: string; name: string; token: string }[];
+  extras: Record<string, { baggage_kg: number; meal: string }>;
+  pending_extras: { seat: string; baggage_kg: number; meal: string; price: number } | null;
 };
+
+export const MEALS: Record<string, string> = {
+  "nasi-goreng": "Nasi goreng (Rp55.000)",
+  vegetarian: "Menu vegetarian (Rp50.000)",
+};
+
+export const mealName = (meal: string) => MEALS[meal]?.split(" (")[0] ?? meal;
 
 export type TraceItem = {
   tool: string;
