@@ -13,7 +13,7 @@ from pydantic import BaseModel
 import chat
 from agent import create_client
 from bookings import BookingError, Bookings
-from db import connect
+from db import connect, database_url
 from schedule import ensure_schedule
 from tools import FlightTools
 
@@ -23,7 +23,9 @@ lock = threading.Lock()  # satu pesan chat diproses pada satu waktu
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
-        raise RuntimeError("GEMINI_API_KEY belum diisi di .env")
+        raise RuntimeError("GEMINI_API_KEY belum diisi")
+    if os.getenv("VERCEL") and not database_url().startswith("postgres"):
+        raise RuntimeError("Di Vercel, DATABASE_URL (PostgreSQL) wajib diisi")
     app.state.client = create_client()
     yield
 
@@ -33,8 +35,12 @@ app = FastAPI(title="Fawaz Fly API", lifespan=lifespan)
 
 def database():
     """Satu koneksi per permintaan."""
-    conn = connect(os.getenv("DB_PATH", "fawazfly.db"))
-    ensure_schedule(conn)
+    conn = connect(database_url())
+    try:
+        ensure_schedule(conn)
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 
@@ -47,7 +53,7 @@ def session_id(response: Response, session: str | None = Cookie(default=None)) -
             httponly=True,
             samesite="lax",
             max_age=86400,
-            secure=os.getenv("COOKIE_SECURE") == "1",
+            secure=bool(os.getenv("VERCEL")) or os.getenv("COOKIE_SECURE") == "1",
         )
     return session
 

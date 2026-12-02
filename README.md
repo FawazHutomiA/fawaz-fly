@@ -5,7 +5,7 @@ Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data s
 ## Status: Sprint 2 (lokal)
 
 Cari penerbangan, info dan rekomendasi kursi, peta kursi interaktif, tahan kursi 10 menit,
-pembayaran **simulasi**, dan kode booking. Deploy belum dilakukan.
+pembayaran **simulasi**, dan kode booking. Mendukung SQLite (lokal) dan PostgreSQL (Neon).
 
 Aturan booking:
 
@@ -20,7 +20,7 @@ Aturan booking:
 
 ```text
 Browser -> web/ (Next.js) -> api/ (FastAPI, agent loop) -> Gemini (gemini-3.5-flash-lite)
-                                   -> SQLite (PostgreSQL di Sprint 2)
+                                   -> SQLite (lokal) atau PostgreSQL / Neon (Vercel)
 ```
 
 ## Menjalankan (PowerShell, dua terminal)
@@ -74,6 +74,52 @@ Buka http://localhost:3000
 cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python -m unittest -v
 ```
 
+## Tes dengan PostgreSQL asli (opsional)
+
+Pakai koneksi **unpooled** dari Neon (bukan yang berakhiran `-pooler`). Tes bekerja di schema
+sementara dan menghapusnya, termasuk tes 24 permintaan serentak.
+
+```powershell
+cd "$HOME\Documents\fawaz-fly\api"
+```
+
+```powershell
+$env:FLY_TEST_DATABASE_URL = "tempel-koneksi-unpooled"
+```
+
+```powershell
+.\.venv\Scripts\python -m unittest test_postgres -v
+```
+
+## Deploy ke Vercel (dua project dari satu repository)
+
+Backend dan frontend adalah dua project Vercel. Urutannya penting karena frontend butuh alamat backend.
+
+**1. Database Neon.** Di Vercel buka Storage, tambahkan Neon (paket Free). Auth dan fitur tambahan
+dimatikan. Saat menghubungkan ke project, isi Custom Prefix `DATABASE` agar variabelnya bernama
+`DATABASE_URL`.
+
+**2. Backend.** Import repository, set **Root Directory** `api`, lalu isi variabel
+`GEMINI_API_KEY`. Hubungkan database Neon ke project ini. Entry point sudah diatur di
+`api/pyproject.toml` (`main:app`). Setelah deploy, `GET /api/health` harus membalas `{"ok": true}`.
+
+**3. Frontend.** Import repository yang sama sebagai project kedua, set **Root Directory** `web`,
+dan isi variabel `API_URL` dengan alamat produksi backend (tanpa garis miring di akhir). Deploy.
+
+**4. Isi jadwal (opsional).** Permintaan pertama membuat jadwal 14 hari dan terasa lambat. Untuk
+mengisinya lebih dulu dari komputer Anda:
+
+```powershell
+cd "$HOME\Documents\fawaz-fly\api"; $env:FLY_DATABASE_URL = "koneksi-neon"; .\.venv\Scripts\python seed.py
+```
+
+Catatan:
+
+- Bagikan alamat produksi frontend. Alamat khusus per-deployment dilindungi login Vercel.
+- `DATABASE_URL` hanya dibaca di Vercel; di komputer lokal dipakai `FLY_DATABASE_URL` atau SQLite.
+- Tabel `usage_log` dan `chat_sessions` belum dibersihkan otomatis.
+- Paket Hobby Vercel ditujukan untuk pemakaian non-komersial.
+
 ## Struktur
 
 | File | Isi |
@@ -85,6 +131,8 @@ cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python -m unittest -v
 | `api/agent.py` | Agent loop dan system prompt |
 | `api/chat.py` | Sesi, riwayat, batas pemakaian |
 | `api/main.py` | Endpoint FastAPI |
+| `api/db.py` | Koneksi SQLite atau PostgreSQL dan skema |
+| `api/seed.py` | Mengisi jadwal ke database |
 | `web/app/page.tsx` | Halaman chat |
 | `web/components/` | Kartu penerbangan dan peta kursi |
 

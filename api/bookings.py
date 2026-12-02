@@ -7,10 +7,10 @@ dan seluruh kursi dalam satu permintaan disimpan dalam satu transaksi.
 import json
 import re
 import secrets
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import seats
+from db import CONFLICT_ERRORS
 from schedule import local_now
 
 HOLD_MINUTES = 10
@@ -106,11 +106,11 @@ class Bookings:
                     (code, self.session_id, flight_id, json.dumps(names), total,
                      _stamp(now + timedelta(minutes=HOLD_MINUTES)), _stamp(now)),
                 )
-                self.conn.executemany(
+                self.conn.executemany(  # urutan tetap agar PostgreSQL tidak deadlock
                     "INSERT INTO taken_seats (flight_id, seat, booking_code) VALUES (?, ?, ?)",
-                    [(flight_id, seat, code) for seat in names],
+                    [(flight_id, seat, code) for seat in sorted(names)],
                 )
-        except sqlite3.IntegrityError as e:
+        except CONFLICT_ERRORS as e:
             raise BookingError("Kursi baru saja diambil orang lain. Pilih kursi lain.") from e
         return self.get(code)
 
@@ -178,7 +178,7 @@ class Bookings:
         self.release_expired()
         codes = self.conn.execute(
             "SELECT code FROM bookings WHERE session_id = ? AND status IN ('held', 'paid') "
-            "ORDER BY created DESC, rowid DESC LIMIT 5",
+            "ORDER BY created DESC, code LIMIT 5",
             (self.session_id,),
         ).fetchall()
         return [self.get(code) for (code,) in codes]

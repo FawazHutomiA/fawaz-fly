@@ -1,5 +1,10 @@
-"""Koneksi dan skema SQLite. SQL memakai placeholder "?" agar mudah dipindah ke PostgreSQL."""
+"""Koneksi dan skema: SQLite untuk lokal, PostgreSQL (Neon) untuk Vercel.
 
+SQL di proyek ini memakai placeholder "?" dan sintaks yang sama untuk keduanya.
+Waktu disimpan sebagai teks UTC berformat tetap, sehingga bisa dibandingkan sebagai string.
+"""
+
+import os
 import sqlite3
 
 SCHEMA = """
@@ -17,7 +22,7 @@ CREATE INDEX IF NOT EXISTS flights_route ON flights (origin, destination, date);
 CREATE TABLE IF NOT EXISTS taken_seats (
     flight_id TEXT NOT NULL REFERENCES flights (id),
     seat TEXT NOT NULL,
-    booking_code TEXT,  -- NULL berarti kursi terisi bawaan simulasi
+    booking_code TEXT,
     PRIMARY KEY (flight_id, seat)
 );
 CREATE TABLE IF NOT EXISTS bookings (
@@ -31,6 +36,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     created TEXT NOT NULL,
     paid_at TEXT
 );
+CREATE INDEX IF NOT EXISTS bookings_session ON bookings (session_id, status);
 CREATE TABLE IF NOT EXISTS passengers (
     booking_code TEXT NOT NULL REFERENCES bookings (code),
     seat TEXT NOT NULL,
@@ -45,11 +51,84 @@ CREATE TABLE IF NOT EXISTS usage_log (
     session_id TEXT NOT NULL,
     created TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS usage_created ON usage_log (created);
 """
 
+_prepared_urls: set[str] = set()
 
-def connect(path: str = ":memory:") -> sqlite3.Connection:
-    """Buka koneksi dan buat tabel. Satu koneksi per thread."""
+
+def _conflict_errors() -> tuple[type[Exception], ...]:
+    """Galat yang berarti permintaan bentrok dengan permintaan lain (kursi sudah diambil)."""
+    errors: tuple[type[Exception], ...] = (sqlite3.IntegrityError,)
+    try:
+        import psycopg
+        import psycopg.errors
+
+        errors += (psycopg.IntegrityError, psycopg.errors.TransactionRollbackError)
+    except ImportError:  # SQLite saja
+        pass
+    return errors
+
+
+CONFLICT_ERRORS = _conflict_errors()
+
+
+def database_url() -> str:
+    """FLY_DATABASE_URL, atau DATABASE_URL khusus di Vercel, selain itu file SQLite.
+
+    DATABASE_URL di komputer lokal diabaikan agar database proyek lain tidak terpakai.
+    """
+    url = os.getenv("FLY_DATABASE_URL")
+    if not url and os.getenv("VERCEL"):
+        url = os.getenv("DATABASE_URL")
+    return url or os.getenv("DB_PATH", "fawazfly.db")
+
+
+class Postgres:
+    """Membuat koneksi psycopg (autocommit) dipakai seperti koneksi sqlite3 di proyek ini."""
+
+    def __init__(self, raw):
+        self.raw = raw
+        self._transactions = []
+
+    def execute(self, sql: str, params=()):
+        return self.raw.execute(sql.replace("?", "%s"), tuple(params) or None)
+
+    def executemany(self, sql: str, rows) -> None:
+        with self.raw.cursor() as cursor:
+            cursor.executemany(sql.replace("?", "%s"), rows)
+
+    def __enter__(self):
+        transaction = self.raw.transaction()
+        transaction.__enter__()
+        self._transactions.append(transaction)
+        return self
+
+    def __exit__(self, *error):
+        return self._transactions.pop().__exit__(*error)
+
+    def close(self) -> None:
+        self.raw.close()
+
+
+def prepare_postgres(conn: Postgres) -> None:
+    with conn:
+        conn.execute("SELECT pg_advisory_xact_lock(74121)")  # cegah dua instance membuat tabel
+        conn.execute(SCHEMA)
+
+
+def connect(path: str = ":memory:"):
+    """Buka koneksi dan buat tabel. Satu koneksi per thread atau permintaan."""
+    if path.startswith(("postgres://", "postgresql://")):
+        import psycopg  # hanya dibutuhkan untuk PostgreSQL
+
+        # prepare_threshold=None: aman untuk connection pooler (PgBouncer)
+        conn = Postgres(psycopg.connect(path, autocommit=True, prepare_threshold=None))
+        if path not in _prepared_urls:
+            prepare_postgres(conn)
+            _prepared_urls.add(path)
+        return conn
+
     conn = sqlite3.connect(path, timeout=10)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
