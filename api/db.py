@@ -64,7 +64,8 @@ def _conflict_errors() -> tuple[type[Exception], ...]:
         import psycopg
         import psycopg.errors
 
-        errors += (psycopg.IntegrityError, psycopg.errors.TransactionRollbackError)
+        # TransactionRollback = kelas induk deadlock dan serialization failure
+        errors += (psycopg.IntegrityError, psycopg.errors.TransactionRollback)
     except ImportError:  # SQLite saja
         pass
     return errors
