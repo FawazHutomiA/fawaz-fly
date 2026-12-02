@@ -37,6 +37,26 @@ def check_in(bookings: Bookings, code: str, declare_safe: bool = False) -> dict:
     return bookings.get(booking["code"])
 
 
+def verify_pass(conn, content: str) -> dict:
+    """Untuk petugas (admin): periksa isi QR boarding pass terhadap database."""
+    parts = str(content).strip().split("|")
+    if len(parts) != 4 or parts[0] != "FAWAZFLY":
+        return {"valid": False, "reason": "Bukan QR boarding pass Fawaz Fly"}
+    _, code, seat, token = parts
+    row = conn.execute(
+        "SELECT b.token, k.status, k.flight_id, p.name FROM boarding_passes b "
+        "JOIN bookings k ON k.code = b.code "
+        "JOIN passengers p ON p.booking_code = b.code AND p.seat = b.seat "
+        "WHERE b.code = ? AND b.seat = ?",
+        (code, seat),
+    ).fetchone()
+    if not row or not secrets.compare_digest(row[0].encode(), token.encode()):
+        return {"valid": False, "reason": "Boarding pass tidak dikenal"}
+    if row[1] != "paid":
+        return {"valid": False, "reason": "Booking sudah tidak berlaku"}
+    return {"valid": True, "code": code, "seat": seat, "flight_id": row[2], "name": row[3]}
+
+
 def propose_extras(bookings: Bookings, code: str, seat: str, baggage_kg: int, meal: str) -> dict:
     """Simpan usulan tambahan untuk satu penumpang. Belum mengubah booking."""
     booking, _ = _changeable(bookings, code)

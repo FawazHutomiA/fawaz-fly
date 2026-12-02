@@ -56,6 +56,22 @@ class CheckInTests(unittest.TestCase):
             with self.assertRaises(BookingError):
                 action()
 
+    def test_qr_verification(self):
+        done = checkin.check_in(self.at(OPEN), self.code, True)
+        first = done["boarding_passes"][0]
+        content = f"FAWAZFLY|{self.code}|{first['seat']}|{first['token']}"
+        result = checkin.verify_pass(self.conn, content)
+        self.assertEqual((result["valid"], result["name"]), (True, "Sari Wijaya"))
+        other_seat = done["boarding_passes"][1]["seat"]
+        for forged in (
+            content + "x", content.replace(first["seat"], other_seat), content.replace(self.code, "AAAAAA"),
+            "halo", "", f"LAIN|{self.code}|{first['seat']}|{first['token']}", content[:-1] + "é",
+        ):
+            self.assertFalse(checkin.verify_pass(self.conn, forged)["valid"], forged)
+        aftersales.request_cancellation(self.at(OPEN), self.code, "batal saja")
+        aftersales.resolve_cancellation(self.conn, self.code, True, OPEN)
+        self.assertFalse(checkin.verify_pass(self.conn, content)["valid"])
+
     def test_no_seat_change_after_check_in(self):
         booking = checkin.check_in(self.at(OPEN), self.code, True)
         with self.assertRaisesRegex(BookingError, "check-in"):

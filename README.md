@@ -7,10 +7,24 @@ Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data s
 - Check-in online 24 jam sampai 1 jam sebelum berangkat, hanya lewat tombol dengan pernyataan
   barang bawaan. Setelah check-in, kursi tidak bisa diganti.
 - Boarding pass per penumpang di `/boarding-pass/KODE`, hanya untuk sesi pemilik booking. QR berisi
-  kode booking, kursi, dan token acak, tanpa nama. Belum ada pemindai atau verifikasi token.
+  kode booking, kursi, dan token acak, tanpa nama. Petugas memeriksanya dengan
+  `python admin.py verifikasi "teks QR"`. Belum ada pemindai di aplikasi.
 - Bagasi tambahan (Rp40.000/kg) dan makanan: agent atau formulir mengusulkan, pengguna membayar
   (simulasi) lewat tombol.
-- Dokumen aturan berubah di sprint ini, jadi skor jawaban di bawah berasal dari versi sebelumnya.
+
+Hasil setelah dokumen aturan Sprint 5 (2 Desember 2026, 18 potongan):
+
+| Ukuran | Hasil |
+|---|---|
+| Pencarian hybrid, recall@3 dan top-1 | 20/20 |
+| Jawaban lulus otomatis (23 pertanyaan) | 22/23 |
+| Akurasi sitasi | 23/23 |
+| Setia pada sumber menurut juri | 22/23 |
+| Setia pada sumber, tinjauan manual | 23/23 |
+| Median latensi agent | 2,1 detik |
+| Juri pada contoh uji | cocok 6/7 |
+
+Satu kegagalan otomatis adalah salah nilai juri (menolak frasa "di Fawaz Fly").
 
 Cari penerbangan, info dan rekomendasi kursi, peta kursi interaktif, tahan kursi 10 menit,
 pembayaran **simulasi**, dan kode booking. Mendukung SQLite (lokal) dan PostgreSQL (Neon).
