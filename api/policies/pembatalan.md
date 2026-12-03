@@ -10,4 +10,4 @@ Fawaz Fly tidak menjanjikan pengembalian dana secara otomatis. Karena ini demo d
 Kursi pada booking lunas bisa diganti sampai 1 jam sebelum keberangkatan, selama belum check-in. Jika kursi baru lebih mahal, selisihnya dibayar. Jika lebih murah, selisihnya tidak dikembalikan. Perubahan berlaku setelah pengguna menekan tombol konfirmasi.
 
 ## Ganti nama atau jadwal {#ganti-jadwal}
-Penggantian nama penumpang dan perubahan jadwal penerbangan belum tersedia. Penumpang yang membutuhkan dapat mengajukan pembatalan lalu membuat booking baru.
+Penggantian nama penumpang belum tersedia. Perubahan jadwal atas keinginan penumpang juga belum tersedia; jadwal ulang hanya untuk penerbangan yang terlambat. Penumpang yang membutuhkan perubahan lain dapat mengajukan pembatalan lalu membuat booking baru.

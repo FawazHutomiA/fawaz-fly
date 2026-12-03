@@ -10,8 +10,9 @@ from datetime import datetime, timedelta, timezone
 import auth
 import seats
 from aftersales import resolve_cancellation
-from bookings import Bookings
+from bookings import BookingError, Bookings
 from checkin import verify_pass
+from delays import delay_of, set_delay
 from schedule import local_now
 
 DAYS_SHOWN = 3
@@ -64,6 +65,8 @@ def overview(conn, readonly: bool, now: datetime | None = None) -> dict:
             (today.isoformat(), (today + timedelta(days=DAYS_SHOWN - 1)).isoformat()),
         )
     ]
+    for flight in flights:
+        flight["delay"] = delay_of(conn, flight["flight_id"])
     rows = conn.execute(
         "SELECT b.code, b.flight_id, b.seats, b.status, b.total, u.username, c.status, c.reason, "
         "(SELECT COUNT(*) FROM boarding_passes p WHERE p.code = b.code) "
@@ -100,6 +103,16 @@ def decide_cancellation(conn, actor: str, code: str, approve: bool,
     if not resolve_cancellation(conn, code, approve, _now(now)):
         raise OpsError(409, "Tidak ada pengajuan terbuka untuk booking itu")
     record(conn, actor, "setujui pembatalan" if approve else "tolak pembatalan", code, now=now)
+
+
+def change_delay(conn, actor: str, flight_id: str, minutes: int, note: str,
+                 now: datetime | None = None) -> None:
+    try:
+        flight_id = set_delay(conn, flight_id, minutes, note, now)
+    except BookingError as e:
+        raise OpsError(409, str(e)) from e
+    action = "tetapkan delay" if minutes else "hapus delay"
+    record(conn, actor, action, flight_id, f"{minutes} menit {note}".strip() if minutes else "", now)
 
 
 def check_boarding_pass(conn, actor: str, content: str, now: datetime | None = None) -> dict:

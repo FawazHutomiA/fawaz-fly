@@ -104,6 +104,19 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     user_id TEXT NOT NULL REFERENCES users (id),
     expires TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS flight_delays (
+    flight_id TEXT PRIMARY KEY REFERENCES flights (id),
+    minutes INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    updated TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reschedule_proposals (
+    code TEXT PRIMARY KEY REFERENCES bookings (code),
+    session_id TEXT NOT NULL,
+    flight_id TEXT NOT NULL REFERENCES flights (id),
+    seats TEXT NOT NULL,
+    expires TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS readonly_users (
     user_id TEXT PRIMARY KEY REFERENCES users (id)
 );

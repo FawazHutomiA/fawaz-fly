@@ -38,7 +38,7 @@ class RetrievalTests(unittest.TestCase):
     def test_chunks(self):
         ids = [c["source_id"] for c in retrieval.load_chunks()]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 18)
+        self.assertEqual(len(ids), 21)
         self.assertTrue(all(c["text"] for c in retrieval.load_chunks()))
 
     def test_eval_cases_point_to_real_chunks(self):
@@ -63,11 +63,11 @@ class RetrievalTests(unittest.TestCase):
         first = retrieval.search(conn, "zzz", embedder)
         self.assertEqual((first["mode"], first["results"][0]["source_id"]), ("hybrid", "checkin#tiba"))
         retrieval.search(conn, "zzz", embedder)
-        self.assertEqual(embedder.embedded, [18])
+        self.assertEqual(embedder.embedded, [21])
         with conn:
             conn.execute("UPDATE policy_vectors SET digest = 'lama' WHERE source_id = 'bagasi#kabin'")
         retrieval.search(conn, "zzz", embedder)
-        self.assertEqual(embedder.embedded, [18, 1])
+        self.assertEqual(embedder.embedded, [21, 1])
 
     def test_embedding_failure_falls_back(self):
         broken = mock.Mock()

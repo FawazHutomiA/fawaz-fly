@@ -8,6 +8,7 @@ export type Flight = {
   arrives: string;
   price_from?: number;
   available?: { economy: number; business: number };
+  delay_minutes?: number;
 };
 
 export type Seat = {
@@ -18,6 +19,16 @@ export type Seat = {
   price: number;
   available: boolean;
   mine: boolean;
+};
+
+export type Delay = { minutes: number; note: string; new_departs: string };
+
+export type RescheduleOption = {
+  flight_id: string;
+  date: string;
+  departs: string;
+  arrives?: string;
+  seats: string[];
 };
 
 export type Booking = {
@@ -42,6 +53,8 @@ export type Booking = {
   boarding_passes: { seat: string; name: string; token: string }[];
   extras: Record<string, { baggage_kg: number; meal: string }>;
   pending_extras: { seat: string; baggage_kg: number; meal: string; price: number } | null;
+  delay: Delay | null;
+  pending_reschedule: RescheduleOption | null;
 };
 
 export const MEALS: Record<string, string> = {

@@ -5,6 +5,7 @@ from datetime import date, datetime
 import aftersales
 import auth
 import checkin
+import delays
 import retrieval
 import seats
 from bookings import BookingError, Bookings
@@ -13,7 +14,7 @@ from schedule import AIRPORTS, local_now
 PREFERENCES = ("any", "window", "aisle")
 BOOKING_TOOLS = {  # butuh hak "book"; tool lain boleh dipakai tamu
     "hold_seats", "get_booking", "cancel_hold", "propose_seat_change",
-    "request_cancellation", "propose_extras",
+    "request_cancellation", "propose_extras", "get_reschedule_options", "propose_reschedule",
 }
 
 
@@ -93,7 +94,11 @@ class FlightTools:
             taken = self._taken(flight_id)
             available = {c: len(set(seats.all_seats(c)) - taken) for c in seats.CABINS}
             fare = flight.pop("base_fare")
-            found.append({**flight, "price_from": fare, "available": available})
+            delay = delays.delay_of(self.conn, flight_id)
+            found.append(
+                {**flight, "price_from": fare, "available": available,
+                 "delay_minutes": delay["minutes"] if delay else 0}
+            )
         found.sort(key=lambda f: (f["price_from"], f["departs"]))
         return {"flights": found}
 
@@ -167,6 +172,27 @@ class FlightTools:
             return {"error": "Pertanyaan kosong"}
         return retrieval.search(self.conn, query, self.embedder)
 
+    def get_flight_status(self, flight_id: str) -> dict:
+        flight = self._flight(flight_id)
+        if not flight:
+            return {"error": "Penerbangan tidak ditemukan. Cari dulu dengan search_flights."}
+        delay = delays.delay_of(self.conn, flight["flight_id"])
+        return {
+            "flight_id": flight["flight_id"],
+            "scheduled": f"{flight['date']} {flight['departs']}",
+            "status": "terlambat" if delay else "sesuai jadwal",
+            "delay": delay,
+        }
+
+    def get_reschedule_options(self, code: str) -> dict:
+        try:
+            return delays.options(self.bookings, code)
+        except BookingError as e:
+            return {"error": str(e)}
+
+    def propose_reschedule(self, code: str, new_flight_id: str) -> dict:
+        return self._manage(lambda: delays.propose(self.bookings, code, new_flight_id))
+
     def _manage(self, action) -> dict:
         try:
             booking = action()
@@ -229,6 +255,9 @@ class FlightTools:
             "request_cancellation": self.request_cancellation,
             "search_policy": self.search_policy,
             "propose_extras": self.propose_extras,
+            "get_flight_status": self.get_flight_status,
+            "get_reschedule_options": self.get_reschedule_options,
+            "propose_reschedule": self.propose_reschedule,
         }
         if name not in tools:
             return {"error": f"Tool tidak dikenal: {name}"}
@@ -326,6 +355,25 @@ TOOL_DECLARATIONS = [
             "seat": _text("Kursi penumpang, misalnya 14A"),
             "baggage_kg": {"type": "integer", "description": "0, 5, 10, 15, atau 20"},
             "meal": {"type": "string", "enum": ["none", *checkin.MEALS]},
+        },
+    ),
+    _tool(
+        "get_flight_status",
+        "Status penerbangan: sesuai jadwal atau terlambat.",
+        {"flight_id": _FLIGHT},
+    ),
+    _tool(
+        "get_reschedule_options",
+        "Penerbangan pengganti gratis untuk booking yang penerbangannya delay minimal 60 menit.",
+        {"code": _text("Kode booking dari get_booking")},
+    ),
+    _tool(
+        "propose_reschedule",
+        "Usulkan pindah ke penerbangan pengganti yang dipilih pengguna. Belum memindahkan: "
+        "pengguna harus menekan tombol konfirmasi di panel booking.",
+        {
+            "code": _text("Kode booking dari get_booking"),
+            "new_flight_id": _text("flight_id dari get_reschedule_options"),
         },
     ),
     _tool(

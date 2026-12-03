@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { CheckIn, ExtrasForm, ExtrasSummary } from "@/components/CheckInExtras";
+import Reschedule from "@/components/Reschedule";
 import { api } from "@/lib/api";
 import { rupiah, type Booking } from "@/lib/types";
 
@@ -67,6 +68,7 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
         {rupiah(booking.total)} (pembayaran simulasi)
       </p>
 
+      {!cancelled && <Reschedule booking={booking} busy={busy} act={act} />}
       <ExtrasSummary booking={booking} />
       {!cancelled && request?.status !== "open" && <CheckIn booking={booking} busy={busy} act={act} />}
 

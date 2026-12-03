@@ -123,7 +123,16 @@ export default function Dashboard() {
               onDecide={decide}
             />
           )}
-          {data && tab === "flights" && <Flights flights={data.flights} />}
+          {data && tab === "flights" && (
+            <Flights
+              flights={data.flights}
+              canManage={role === "admin"}
+              busy={busy}
+              onDelay={(id, minutes, note) =>
+                run(() => api(`/api/ops/flights/${id}/delay`, "POST", { minutes, note }))
+              }
+            />
+          )}
           {tab === "verify" && (role === "staff" || role === "admin") && <Verify />}
           {tab === "accounts" && role === "admin" && <Accounts me={user!.username} />}
           {tab === "audit" && role === "admin" && <Audit />}

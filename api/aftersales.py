@@ -189,5 +189,6 @@ def resolve_cancellation(conn, code: str, approve: bool, now: datetime) -> bool:
             conn.execute("DELETE FROM taken_seats WHERE booking_code = ?", (code,))
             conn.execute("DELETE FROM boarding_passes WHERE code = ?", (code,))
             conn.execute("DELETE FROM extra_proposals WHERE code = ?", (code,))
+            conn.execute("DELETE FROM reschedule_proposals WHERE code = ?", (code,))
             conn.execute("UPDATE bookings SET status = 'cancelled' WHERE code = ?", (code,))
     return True

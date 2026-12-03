@@ -1,3 +1,5 @@
+import type { Delay } from "@/lib/types";
+
 export type OpsFlight = {
   flight_id: string;
   date: string;
@@ -7,6 +9,7 @@ export type OpsFlight = {
   taken: number;
   booked: number;
   capacity: number;
+  delay: Delay | null;
 };
 
 export type OpsBooking = {

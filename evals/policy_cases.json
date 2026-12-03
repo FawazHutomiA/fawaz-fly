@@ -21,5 +21,7 @@
   {"question": "Bisa pesan makanan untuk penerbangan? Harganya berapa?", "sources": ["booking#makanan"], "must": ["55.000"]},
   {"question": "Boleh membawa kucing di kabin?", "sources": [], "must": ["tidak mencantumkan"]},
   {"question": "Apakah ada wifi di dalam pesawat?", "sources": [], "must": ["tidak mencantumkan"]},
-  {"question": "Berapa kompensasi kalau penerbangan delay 5 jam?", "sources": [], "must": ["tidak mencantumkan"]}
+  {"question": "Berapa kompensasi kalau penerbangan delay 5 jam?", "sources": ["gangguan#kompensasi"], "must": ["tidak"]},
+  {"question": "Pesawat saya telat 2 jam, boleh pindah jadwal gratis?", "sources": ["gangguan#jadwal-ulang"], "must": ["60"]},
+  {"question": "Apakah ada ruang tunggu lounge khusus?", "sources": [], "must": ["tidak mencantumkan"]}
 ]
