@@ -2,7 +2,25 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 6B (dashboard petugas)
+## Status: Sprint 6C (delay dan jadwal ulang)
+
+- Hanya admin yang menetapkan atau menghapus delay (15 sampai 720 menit, catatan opsional), di tab
+  Penerbangan pada `/admin`. Tercatat di log audit.
+- Penumpang melihat delay di panel booking, hasil pencarian, dan lewat chat.
+- Delay minimal 60 menit: booking lunas boleh pindah gratis ke rute yang sama, dari tanggal semula
+  sampai 2 hari sesudahnya, berangkat paling cepat 1 jam dari sekarang. Kursi dipilihkan otomatis
+  di kabin yang sama (bukan pintu darurat, kecuali nomor lama kebetulan kosong di baris itu).
+- Agent atau panel hanya mengusulkan (berlaku 10 menit). Perpindahan terjadi lewat tombol
+  konfirmasi, dalam satu transaksi. Bagasi dan makanan ikut pindah; boarding pass lama dihapus
+  sehingga penumpang check-in ulang.
+- Batasan: jadwal check-in dan batas perubahan tetap mengikuti jadwal semula. Tidak ada
+  notifikasi, dan tidak ada kompensasi.
+
+Diuji 2 Desember 2026: pencarian aturan hybrid dengan 21 potongan, recall@3 dan top-1 22/22
+(mode kata kunci tanpa API: recall@3 21/22). Evals jawaban belum diulang sejak dokumen delay
+ditambahkan; angka di bawah masih dari Sprint 5.
+
+## Dashboard petugas (Sprint 6B)
 
 Dashboard di `/admin`:
 

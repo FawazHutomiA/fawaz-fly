@@ -22,6 +22,9 @@ export default function FlightList({
               {f.date} · {f.departs}–{f.arrives} (waktu setempat)
               {f.available && ` · ${f.available.economy + f.available.business} kursi`}
             </p>
+            {!!f.delay_minutes && (
+              <p className="text-sm text-amber-600">⏱️ Terlambat {f.delay_minutes} menit</p>
+            )}
           </div>
           <div className="flex items-center gap-3">
             {f.price_from !== undefined && <span className="font-semibold">{rupiah(f.price_from)}</span>}

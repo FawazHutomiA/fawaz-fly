@@ -15,6 +15,7 @@ import aftersales
 import auth
 import chat
 import checkin
+import delays
 import ops
 from agent import create_client
 from bookings import BookingError, Bookings
@@ -242,6 +243,41 @@ def ops_disable(username: str, body: Disabled, user: dict = Depends(require("man
 @app.get("/api/ops/audit")
 def ops_audit(user: dict = Depends(require("manage"))):
     return with_ops(lambda c: {"entries": ops.audit_entries(c)})
+
+
+class Delay(BaseModel):
+    minutes: int
+    note: str = ""
+
+
+class Reschedule(BaseModel):
+    flight_id: str
+
+
+@app.post("/api/ops/flights/{flight_id}/delay")
+def ops_delay(flight_id: str, body: Delay, user: dict = Depends(require("manage"))):
+    with_ops(lambda c: ops.change_delay(c, user["username"], flight_id, body.minutes, body.note))
+    return {"ok": True}
+
+
+@app.get("/api/bookings/{code}/reschedule-options")
+def reschedule_options(code: str, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: delays.options(b, code))
+
+
+@app.post("/api/bookings/{code}/reschedule")
+def reschedule_propose(code: str, body: Reschedule, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: delays.propose(b, code, body.flight_id))
+
+
+@app.post("/api/bookings/{code}/reschedule/confirm")
+def reschedule_confirm(code: str, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: delays.confirm(b, code))
+
+
+@app.delete("/api/bookings/{code}/reschedule")
+def reschedule_discard(code: str, owner: str = Depends(passenger)):
+    return with_bookings(owner, lambda b: delays.discard(b, code))
 
 
 @app.post("/api/auth/logout")

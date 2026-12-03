@@ -202,7 +202,24 @@ class Bookings:
             {"status": request[0], "reason": request[1]} if request else None
         )
         self._add_checkin_and_extras(booking)
+        self._add_disruption(booking)
         return booking
+
+    def _add_disruption(self, booking: dict) -> None:
+        from delays import delay_of  # impor di sini: delays mengimpor modul ini
+
+        booking["delay"] = delay_of(self.conn, booking["flight_id"])
+        row = self.conn.execute(
+            "SELECT p.flight_id, p.seats, f.date, f.departs FROM reschedule_proposals p "
+            "JOIN flights f ON f.id = p.flight_id "
+            "WHERE p.code = ? AND p.session_id = ? AND p.expires > ?",
+            (booking["code"], self.session_id, _stamp(self._now())),
+        ).fetchone()
+        booking["pending_reschedule"] = (
+            {"flight_id": row[0], "seats": json.loads(row[1]), "date": row[2], "departs": row[3]}
+            if row
+            else None
+        )
 
     def departure(self, booking: dict) -> tuple[datetime, datetime]:
         """(waktu berangkat, sekarang) dalam waktu setempat bandara asal, tanpa zona."""
