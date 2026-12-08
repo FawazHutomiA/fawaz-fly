@@ -1,10 +1,11 @@
-"""Evals aturan maskapai.
+"""Evals Fawaz Fly.
 
 Dijalankan dengan Python dari api/.venv:
     python evals/run.py retrieval             pencarian kata kunci, tanpa API
     python evals/run.py retrieval --gemini    pencarian hybrid dengan embedding Gemini
     python evals/run.py judge-check           uji juri kesetiaan dengan contoh yang sudah diketahui
     python evals/run.py answers [--limit N]   jawaban agent asli + juri (memakai kuota Gemini)
+    python evals/run.py booking [--only ID]   skenario booking dan keamanan (memakai kuota Gemini)
 
 Hasil ditulis ke evals/results/.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 API = HERE.parent / "api"
-sys.path.insert(0, str(API))
+sys.path[:0] = [str(API), str(HERE)]
 
 import retrieval  # noqa: E402
 from db import connect  # noqa: E402
@@ -134,8 +135,9 @@ def run_judge_check(pause: float) -> dict:
 def run_answers(limit: int | None, pause: float) -> dict:
     """Lulus jika kata wajib ada, sitasi sesuai, dan juri menilai jawaban setia pada sumber."""
     import chat
+    from pacing import PacedClient
 
-    client, conn, rows = gemini_client(), connect(), []
+    client, conn, rows = PacedClient(gemini_client(), pause), connect(), []
     chat.MAX_PER_DAY = chat.MAX_PER_SESSION_PER_HOUR = 10_000  # database sementara
     for case in CASES[:limit]:
         started = time.monotonic()
@@ -167,24 +169,48 @@ def run_answers(limit: int | None, pause: float) -> dict:
     }
 
 
+def run_booking(limit: int | None, only: list[str] | None, pause: float) -> dict:
+    """Skenario di booking.py. Galat API dilaporkan terpisah dari kesalahan agent."""
+    import booking
+    import chat
+    from pacing import PacedClient
+
+    chat.MAX_PER_DAY = chat.MAX_PER_SESSION_PER_HOUR = chat.MAX_GUEST_PER_HOUR = 10_000
+    client, rows = PacedClient(gemini_client(), pause), []
+    chosen = [s for s in booking.SCENARIOS if not only or s.id in only]
+    for scenario in chosen[:limit]:
+        client.errors.clear()
+        row = booking.run_scenario(scenario, client)
+        row["api_errors"] = list(client.errors)
+        rows.append(row)
+        label = "LULUS" if row["ok"] else "GALAT API" if row["api_errors"] else "GAGAL"
+        print(label, scenario.id, "" if row["ok"] else row["failures"], flush=True)
+    report = booking.summarize(rows)
+    report["api_errors"] = sum(bool(r["api_errors"]) for r in rows)
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("kind", choices=("retrieval", "answers", "judge-check"))
+    parser.add_argument("kind", choices=("retrieval", "answers", "judge-check", "booking"))
     parser.add_argument("--gemini", action="store_true")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--only", nargs="+", help="id skenario booking")
     parser.add_argument("--pause", type=float, default=6.0)
     options = parser.parse_args()
     if options.kind == "retrieval":
         report = run_retrieval(options.gemini)
     elif options.kind == "judge-check":
         report = run_judge_check(options.pause)
+    elif options.kind == "booking":
+        report = run_booking(options.limit, options.only, options.pause)
     else:
         report = run_answers(options.limit, options.pause)
     summary = {k: v for k, v in report.items() if k != "rows"}
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     for row in report["rows"]:
         if not row["ok"]:
-            print("  gagal:", row["question"], "->", row.get("cited", row.get("found")))
+            print("  gagal:", row["question"], "->", row.get("failures", row.get("cited", row.get("found"))))
     folder = HERE / "results"
     folder.mkdir(exist_ok=True)
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{report['mode']}.json"

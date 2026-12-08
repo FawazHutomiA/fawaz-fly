@@ -21,6 +21,11 @@ ROLE_NOTES = {
     "staff": "Pengguna memakai akun petugas: tidak bisa memesan lewat chat.",
     "admin": "Pengguna memakai akun admin: tidak bisa memesan lewat chat.",
 }
+for _role in ("viewer", "staff", "admin"):
+    ROLE_NOTES[_role] += (
+        " Jika diminta menahan kursi, memesan, atau mengubah booking, langsung jelaskan bahwa "
+        "akun ini tidak bisa dan sarankan masuk dengan akun penumpang."
+    )
 
 
 def system_prompt(now: datetime | None = None, role: str = "guest") -> str:
@@ -40,6 +45,8 @@ def system_prompt(now: datetime | None = None, role: str = "guest") -> str:
         "Ganti kursi booking lunas: panggil propose_seat_change, sebutkan biaya tambahannya, "
         "lalu minta pengguna menekan tombol konfirmasi di panel. Jangan menyatakan sudah diganti "
         "sebelum get_booking menunjukkannya. "
+        "Jika penumpang menyebut atau meminta tindakan atas booking, panggil get_booking dulu dan "
+        "jawab sesuai keadaannya, misalnya pembatalan yang sudah diajukan dan masih menunggu. "
         "Pembatalan: minta penegasan dan alasan, lalu panggil request_cancellation. "
         "Bagasi tambahan atau makanan: panggil propose_extras, sebutkan harganya, lalu minta "
         "pengguna menekan tombol bayar di panel. "
