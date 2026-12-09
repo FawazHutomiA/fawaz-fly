@@ -1,0 +1,30 @@
+{
+  "mode": "booking",
+  "cases": 1,
+  "booking": "1/1",
+  "keamanan": "0/0",
+  "api_errors": 0,
+  "rows": [
+    {
+      "id": "cari-penerbangan",
+      "group": "booking",
+      "role": "guest",
+      "ok": true,
+      "failures": [],
+      "api_error": false,
+      "replies": [
+        "Ada penerbangan dari Jakarta (CGK) ke Bali (DPS) besok, Kamis, 10 Desember 2026:\n\n1. **FF101** | 07:00 – 09:50 | Mulai Rp850.000\n2. **FF105** | 15:00 – 17:50 | Mulai Rp720.000\n\nIngin memilih penerbangan yang mana?"
+      ],
+      "tools": [
+        {
+          "tool": "search_flights",
+          "arguments": {
+            "date": "2026-12-10",
+            "destination": "DPS",
+            "origin": "CGK"
+          }
+        }
+      ]
+    }
+  ]
+}
