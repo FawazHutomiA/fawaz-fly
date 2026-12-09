@@ -58,12 +58,44 @@ class AccountTests(unittest.TestCase):
                 auth.authenticate(self.conn, name, "salah-sekali", NOW)
             messages.add(caught.exception.message)
         self.assertEqual(len(messages), 1)
-        for _ in range(auth.MAX_FAILURES_PER_USER - 1):
+        for _ in range(auth.MAX_FAILURES_PER_USER_IP - 1):
             with self.assertRaises(AuthError):
                 auth.authenticate(self.conn, "budi_1", "salah-sekali", NOW)
         with self.assertRaisesRegex(AuthError, "Terlalu banyak"):
             auth.authenticate(self.conn, "budi_1", PASSWORD, NOW)
         auth.authenticate(self.conn, "budi_1", PASSWORD, NOW + timedelta(minutes=16))
+
+    def _fail(self, username: str, ip: str, times: int = 1) -> None:
+        for _ in range(times):
+            with self.assertRaises(AuthError):
+                auth.authenticate(self.conn, username, "salah-sekali", NOW, ip=ip)
+
+    def test_attacker_cannot_lock_out_owner(self):
+        self._fail("budi_1", "6.6.6.6", auth.MAX_FAILURES_PER_USER_IP)
+        with self.assertRaisesRegex(AuthError, "Terlalu banyak"):
+            auth.authenticate(self.conn, "budi_1", PASSWORD, NOW, ip="6.6.6.6")
+        found = auth.authenticate(self.conn, "budi_1", PASSWORD, NOW, ip="1.2.3.4")
+        self.assertEqual(found["id"], self.user["id"])
+
+    def test_no_site_wide_lockout(self):
+        for i in range(10):  # 120 kegagalan, jauh di atas batas global lama (100)
+            self._fail(f"orang{i}", f"9.9.9.{i}", auth.MAX_FAILURES_PER_USER_IP + 7)
+        auth.authenticate(self.conn, "budi_1", PASSWORD, NOW, ip="1.2.3.4")
+
+    def test_password_spraying_from_one_ip(self):
+        for i in range(auth.MAX_FAILURES_PER_IP):
+            self._fail(f"korban{i}", "6.6.6.6")
+        with self.assertRaisesRegex(AuthError, "Terlalu banyak"):
+            auth.authenticate(self.conn, "budi_1", PASSWORD, NOW, ip="6.6.6.6")
+        auth.authenticate(self.conn, "budi_1", PASSWORD, NOW, ip="1.2.3.4")
+
+    def test_distributed_brute_force_on_one_user(self):
+        per_ip = auth.MAX_FAILURES_PER_USER_IP
+        for i in range(auth.MAX_FAILURES_PER_USER // per_ip):
+            self._fail("budi_1", f"7.7.7.{i}", per_ip)
+        with self.assertRaisesRegex(AuthError, "Terlalu banyak"):
+            auth.authenticate(self.conn, "budi_1", PASSWORD, NOW, ip="1.2.3.4")
+        auth.authenticate(self.conn, "budi_1", PASSWORD, NOW + timedelta(minutes=16), ip="1.2.3.4")
 
     def test_sessions_expire_end_and_revoke(self):
         token = auth.start_session(self.conn, self.user["id"], NOW)
@@ -170,6 +202,23 @@ class AuthHttpTests(unittest.TestCase):
                 conn.close()
                 http.post("/api/auth/login", json={"username": "petugas", "password": PASSWORD})
                 self.assertEqual(http.get("/api/bookings").status_code, 403)
+
+    def test_login_limit_uses_vercel_client_ip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = {"FLY_DATABASE_URL": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
+            fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
+            with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
+                os.environ["VERCEL"] = "1"  # setelah startup: cek PostgreSQL di lifespan dilewati
+                http.headers["x-fawazfly"] = "1"
+                body = {"username": "sari", "password": PASSWORD}
+                http.post("/api/auth/register", json=body)
+                attacker = {"x-forwarded-for": "6.6.6.6, 10.0.0.1"}
+                for _ in range(auth.MAX_FAILURES_PER_USER_IP):
+                    http.post("/api/auth/login", json={**body, "password": "salah"}, headers=attacker)
+                blocked = http.post("/api/auth/login", json=body, headers=attacker)
+                self.assertEqual(blocked.status_code, 429)
+                owner = http.post("/api/auth/login", json=body, headers={"x-forwarded-for": "1.2.3.4"})
+                self.assertEqual(owner.status_code, 200)
 
 
 if __name__ == "__main__":

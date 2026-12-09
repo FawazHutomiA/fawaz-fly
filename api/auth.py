@@ -22,8 +22,12 @@ PERMISSIONS = {
 USERNAME = re.compile(r"[a-z0-9_-]{3,20}")
 MIN_PASSWORD, MAX_PASSWORD = 8, 72
 SESSION_DAYS = 7
-MAX_FAILURES_PER_USER = 5  # per 15 menit
-MAX_FAILURES_TOTAL = 100  # per 15 menit
+# Batas gagal login per 15 menit. Tidak ada batas global: dulu 100 kegagalan dari siapa pun
+# mengunci login semua pengguna. Mengunci satu akun kini butuh banyak alamat IP berbeda.
+MAX_FAILURES_PER_USER_IP = 5  # satu username dari satu IP (tebak password terarah)
+MAX_FAILURES_PER_IP = 30  # satu IP ke banyak username (password spraying)
+MAX_FAILURES_PER_USER = 30  # satu username dari banyak IP (brute force terdistribusi)
+FAILURE_WINDOW = timedelta(minutes=15)
 MAX_REGISTRATIONS_PER_DAY = 100
 MAX_DEMO_PER_DAY = 100
 DEMO_PREFIX = "demo-"
@@ -150,21 +154,34 @@ def _effective_role(conn, user_id: str, role: str) -> str:
     return "viewer" if readonly else role
 
 
-def authenticate(conn, username: str, password: str, now: datetime | None = None) -> dict:
+def _failure_keys(username: str, ip: str) -> dict[str, tuple[str, int]]:
+    """Jenis event -> (kunci, batas). Satu kegagalan dicatat di ketiganya."""
+    return {
+        "failure_pair": (f"{username}|{ip}", MAX_FAILURES_PER_USER_IP),
+        "failure_ip": (ip, MAX_FAILURES_PER_IP),
+        "failure": (username, MAX_FAILURES_PER_USER),
+    }
+
+
+def authenticate(
+    conn, username: str, password: str, now: datetime | None = None, *, ip: str = "unknown"
+) -> dict:
+    """ip berasal dari server (lihat client_ip di main.py), bukan dari isi permintaan."""
     now = _now(now)
     username = str(username).strip().lower()[:40]
-    window = now - timedelta(minutes=15)
-    if (
-        _count(conn, "failure", window, username) >= MAX_FAILURES_PER_USER
-        or _count(conn, "failure", window) >= MAX_FAILURES_TOTAL
-    ):
+    ip = str(ip)[:64] or "unknown"
+    keys = _failure_keys(username, ip)
+    window = now - FAILURE_WINDOW
+    if any(_count(conn, kind, window, key) >= limit for kind, (key, limit) in keys.items()):
         raise AuthError(429, "Terlalu banyak percobaan. Coba lagi dalam 15 menit.")
     row = conn.execute(
         "SELECT id, password, role, disabled FROM users WHERE username = ?", (username,)
     ).fetchone()
     valid = password_matches(str(password)[:MAX_PASSWORD], row[1] if row else _DUMMY_HASH)
     if not row or not valid or row[3] or len(str(password)) > MAX_PASSWORD:
-        _record(conn, "failure", username, now)
+        with conn:
+            for kind, (key, _) in keys.items():
+                conn.execute("INSERT INTO auth_events VALUES (?, ?, ?)", (kind, key, _stamp(now)))
         raise AuthError(401, "Username atau password salah")
     return {"id": row[0], "username": username, "role": _effective_role(conn, row[0], row[2])}
 
