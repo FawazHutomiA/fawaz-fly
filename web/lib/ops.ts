@@ -37,7 +37,7 @@ export type AuditEntry = {
 };
 
 export const CARD =
-  "rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900";
+  "rounded-xl border border-slate-200 bg-white p-3";
 export const FIELD =
-  "rounded-lg border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-700";
-export const BUTTON = "rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50";
+  "rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-sm";
+export const BUTTON = "rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium disabled:opacity-50";

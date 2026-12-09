@@ -12,7 +12,7 @@ export default function FlightList({
       {flights.map((f) => (
         <li
           key={f.flight_id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+          className="ticket flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-md shadow-indigo-100"
         >
           <div>
             <p className="font-semibold">
@@ -31,7 +31,7 @@ export default function FlightList({
             <button
               type="button"
               onClick={() => onShowSeats(f.flight_id)}
-              className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm text-white hover:bg-sky-800"
+              className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-300/50 hover:bg-sky-800"
             >
               Lihat kursi
             </button>
