@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AccountButton, useAuth } from "@/components/Auth";
+import { useAuth } from "@/components/Auth";
+import SiteNav from "@/components/SiteNav";
 import Accounts from "@/components/ops/Accounts";
 import Audit from "@/components/ops/Audit";
 import Bookings from "@/components/ops/Bookings";
@@ -61,16 +61,9 @@ export default function Dashboard() {
     run(() => api(`/api/ops/requests/${code}`, "POST", { approve }));
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">✈️ Dashboard petugas</h1>
-        <div className="flex gap-2">
-          <Link href="/" className={BUTTON}>
-            Chat
-          </Link>
-          <AccountButton />
-        </div>
-      </header>
+    <main className="mx-auto flex max-w-4xl flex-col gap-4 px-4 pb-8">
+      <SiteNav current="/admin" />
+      <h1 className="text-4xl font-extrabold tracking-tight">Dashboard petugas</h1>
 
       {ready && !allowed && (
         <div className="flex flex-col items-start gap-2">

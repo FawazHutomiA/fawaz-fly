@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { AccountButton, useAuth } from "@/components/Auth";
+import { useAuth } from "@/components/Auth";
+import SiteNav from "@/components/SiteNav";
 import BookingPanel from "@/components/BookingPanel";
 import { api } from "@/lib/api";
 import type { Booking } from "@/lib/types";
 
-const FIELD = "rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900";
+const FIELD = "rounded-xl border border-slate-200 bg-slate-50 px-3 py-2";
 
 export default function CheckBooking() {
   const [code, setCode] = useState("");
@@ -42,16 +42,9 @@ export default function CheckBooking() {
   }
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-3 p-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">✈️ Cek booking</h1>
-        <div className="flex gap-2">
-          <Link href="/" className="rounded-lg border px-3 py-1 text-sm">
-            Kembali ke chat
-          </Link>
-          <AccountButton onLogout={() => setBooking(null)} />
-        </div>
-      </header>
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-8">
+      <SiteNav current="/booking" onLogout={() => setBooking(null)} />
+      <h1 className="text-4xl font-extrabold tracking-tight">Cek booking</h1>
       {ready && !isPassenger && (
         <p className="text-sm">
           {user ? (

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import type { Booking, RescheduleOption } from "@/lib/types";
 
-const BUTTON = "rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50";
+const BUTTON = "rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium disabled:opacity-50";
 const MIN_DELAY = 60; // sama dengan server, yang tetap memeriksa ulang
 
 type Act = (path: string, method: string, body?: unknown) => Promise<void>;
@@ -50,7 +50,7 @@ export default function Reschedule({ booking, busy, act }: { booking: Booking; b
                 setOptions(null);
                 act(`${base}/reschedule/confirm`, "POST");
               }}
-              className="rounded-lg bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50"
+              className="rounded-full bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50"
             >
               Konfirmasi pindah jadwal
             </button>

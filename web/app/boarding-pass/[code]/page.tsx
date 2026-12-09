@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import qrcode from "qrcode-generator";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
+import SiteNav from "@/components/SiteNav";
 import { api } from "@/lib/api";
 import { mealName, type Booking } from "@/lib/types";
 
@@ -38,13 +39,9 @@ export default function BoardingPass() {
   }, [code, ready, user]);
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-3 p-4">
-      <header className="flex items-center justify-between gap-3 print:hidden">
-        <h1 className="text-xl font-bold">Boarding pass</h1>
-        <Link href="/booking" className="rounded-lg border px-3 py-1 text-sm">
-          Cek booking
-        </Link>
-      </header>
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-8">
+      <SiteNav current="/booking" />
+      <h1 className="text-4xl font-extrabold tracking-tight print:hidden">Boarding pass</h1>
       {ready && user?.role !== "passenger" ? (
         <button type="button" onClick={openLogin} className="text-left text-sm underline">
           Masuk dengan akun penumpang pemilik booking.
@@ -55,7 +52,7 @@ export default function BoardingPass() {
       {booking?.boarding_passes.map((p) => {
         const extra = booking.extras[p.seat];
         return (
-          <article key={p.seat} className="rounded-2xl border-2 border-sky-700 bg-white p-4 text-slate-900">
+          <article key={p.seat} className="ticket rounded-2xl border border-slate-200 border-t-8 border-t-sky-700 bg-white p-5 text-navy shadow-xl shadow-indigo-200/60">
             <p className="text-sm font-semibold text-sky-700">✈️ Fawaz Fly · SIMULASI, bukan tiket asli</p>
             <p className="text-lg font-bold">{p.name}</p>
             <p>

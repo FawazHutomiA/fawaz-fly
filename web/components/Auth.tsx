@@ -62,11 +62,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 /** Tombol Masuk, atau nama akun dan tombol Keluar. */
 export function AccountButton({ onLogout }: { onLogout?: () => void }) {
   const { user, ready, openLogin, logout } = useAuth();
-  const button = "rounded-lg border px-3 py-1 text-sm";
+  const button = "rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium";
   if (!ready) return null;
   if (!user) {
     return (
-      <button type="button" onClick={openLogin} className="rounded-lg bg-sky-700 px-3 py-1 text-sm text-white">
+      <button type="button" onClick={openLogin} className="rounded-full bg-sky-700 px-3 py-1 text-sm text-white">
         Masuk
       </button>
     );
@@ -83,7 +83,7 @@ export function AccountButton({ onLogout }: { onLogout?: () => void }) {
   );
 }
 
-const FIELD = "rounded-xl border border-slate-300 bg-transparent px-3 py-2 dark:border-slate-700";
+const FIELD = "rounded-xl border border-slate-200 bg-slate-50 px-3 py-2";
 
 function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn: (u: User) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -116,12 +116,12 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
         role="dialog"
         aria-modal="true"
         aria-label={mode === "login" ? "Masuk" : "Daftar"}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-slate-900"
+        className="flex w-full max-w-sm flex-col gap-3 rounded-2xl bg-white p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">{mode === "login" ? "Masuk" : "Daftar akun"}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg border px-3 py-1 text-sm">
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium">
             Tutup
           </button>
         </header>

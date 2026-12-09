@@ -28,7 +28,7 @@ export default function Flights({
             <p className="text-sm text-slate-500">
               {f.taken}/{f.capacity} kursi terisi ({percent}%), {f.booked} dari booking aplikasi
             </p>
-            <div className="mt-1 h-2 rounded bg-slate-200 dark:bg-slate-700" aria-hidden>
+            <div className="mt-1 h-2 rounded bg-slate-200" aria-hidden>
               <div className="h-2 rounded bg-sky-600" style={{ width: `${percent}%` }} />
             </div>
             {f.delay && (

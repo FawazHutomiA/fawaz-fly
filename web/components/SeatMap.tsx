@@ -76,12 +76,12 @@ export default function SeatMap({
         role="dialog"
         aria-modal="true"
         aria-label={`Peta kursi ${flightId}`}
-        className="flex h-full w-full max-w-sm flex-col gap-3 bg-white p-4 dark:bg-slate-900"
+        className="flex h-full w-full max-w-sm flex-col gap-3 bg-white p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between">
           <h2 className="font-semibold">Kursi {flightId}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg border px-3 py-1 text-sm">
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium">
             Tutup
           </button>
         </header>
@@ -107,7 +107,7 @@ export default function SeatMap({
                     i === seats.length / 2 ? "ml-5" : "",
                     s.exit_row ? "border-2 border-amber-400" : "",
                     !s.available
-                      ? "bg-slate-300 text-slate-500 dark:bg-slate-700"
+                      ? "bg-slate-300 text-slate-500"
                       : selected.includes(s.seat)
                         ? "bg-emerald-600 text-white"
                         : "bg-sky-600 text-white hover:bg-sky-700",
@@ -119,7 +119,7 @@ export default function SeatMap({
             </div>
           ))}
         </div>
-        <footer className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <footer className="flex flex-col gap-2 border-t border-slate-200 pt-3">
           <p className="min-h-10 text-sm" aria-live="polite">
             {message ||
               (selected.length

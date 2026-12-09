@@ -7,8 +7,8 @@ import { api } from "@/lib/api";
 import { rupiah, type Booking } from "@/lib/types";
 
 const FIELD =
-  "rounded-lg border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-700";
-const BUTTON = "rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50";
+  "rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-sm";
+const BUTTON = "rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium disabled:opacity-50";
 
 /** Booking lunas: ringkasan, ganti kursi (usul lalu konfirmasi), dan pengajuan pembatalan. */
 export default function ManageBooking({ booking, onChange }: { booking: Booking; onChange: () => void }) {
@@ -51,7 +51,7 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
 
   return (
     <section
-      className={`flex flex-col gap-2 rounded-xl border-2 bg-white p-3 dark:bg-slate-900 ${
+      className={`flex flex-col gap-2 rounded-2xl border-2 shadow-lg shadow-indigo-100 bg-white p-3 ${
         cancelled ? "border-red-600" : "border-emerald-600"
       }`}
     >
@@ -101,7 +101,7 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
                     type="button"
                     disabled={busy || (change.exit_row && !accepted)}
                     onClick={() => act(`${base}/seat-change/confirm`, "POST", { accept_exit_row: accepted })}
-                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50"
+                    className="rounded-full bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50"
                   >
                     Konfirmasi ganti kursi
                   </button>

@@ -5,9 +5,9 @@ import { FormEvent, useState } from "react";
 import { MEALS, mealName, rupiah, type Booking } from "@/lib/types";
 
 const FIELD =
-  "rounded-lg border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-700";
-const BUTTON = "rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50";
-const PRIMARY = "rounded-lg bg-emerald-700 px-3 py-1.5 text-sm text-white disabled:opacity-50";
+  "rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-sm";
+const BUTTON = "rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium disabled:opacity-50";
+const PRIMARY = "rounded-full bg-emerald-700 px-3 py-1.5 text-sm text-white disabled:opacity-50";
 
 type Act = (path: string, method: string, body?: unknown) => void;
 

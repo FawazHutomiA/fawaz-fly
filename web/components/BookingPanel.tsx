@@ -40,7 +40,7 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
   return (
     <form
       onSubmit={pay}
-      className="flex flex-col gap-2 rounded-xl border-2 border-amber-500 bg-white p-3 dark:bg-slate-900"
+      className="flex flex-col gap-2 rounded-2xl border-2 shadow-lg shadow-indigo-100 border-amber-500 bg-white p-3"
     >
       <div className="flex justify-between gap-2">
         <p className="font-semibold">Kursi ditahan: {booking.seats.join(", ")}</p>
@@ -58,7 +58,7 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
             placeholder="Nama dummy penumpang"
             value={names[seat] ?? ""}
             onChange={(e) => setNames({ ...names, [seat]: e.target.value })}
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2 py-1 dark:border-slate-700"
+            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1"
           />
         </label>
       ))}
@@ -75,14 +75,14 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
         </p>
       )}
       <div className="flex gap-2">
-        <button disabled={busy} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+        <button disabled={busy} className="rounded-full bg-emerald-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">
           Bayar {rupiah(booking.total)} (simulasi)
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => act(() => api("/api/holds", "DELETE"))}
-          className="rounded-lg border px-3 py-1.5 text-sm"
+          className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium"
         >
           Lepaskan kursi
         </button>
