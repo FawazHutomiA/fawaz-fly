@@ -46,7 +46,9 @@ Dashboard di `/admin`:
 - Username dan password, tanpa email. Password di-hash `scrypt`; sesi 7 hari di database.
 - Pendaftaran publik selalu menjadi penumpang. Ada tombol akun demo sekali klik.
 - Hak akses diperiksa server pada endpoint dan tool. Peran tidak pernah diambil dari isi chat.
-- Login dibatasi 5 kegagalan per username dan 100 total per 15 menit.
+- Gagal login dibatasi per 15 menit: 5 per username dari satu IP, 30 per IP, dan 30 per username
+  dari semua IP. Tidak ada batas global, jadi penyerang tidak bisa mengunci login semua orang, dan
+  mengunci satu akun butuh minimal 6 IP. IP diambil dari `x-forwarded-for` hanya di Vercel.
 - Permintaan yang mengubah data wajib membawa header `x-fawazfly: 1` (perlindungan CSRF).
 - Booking lama milik browser dipindahkan ke akun saat login.
 - Kuota chat: tamu 10 per jam, akun 30 per jam, total 200 per hari.

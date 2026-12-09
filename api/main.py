@@ -80,6 +80,19 @@ def session_id(response: Response, session: str | None = Cookie(default=None)) -
     return session
 
 
+def client_ip(request: Request) -> str:
+    """IP pengunjung untuk batas gagal login.
+
+    Header x-forwarded-for hanya dipercaya di Vercel, yang menimpanya dengan IP asli sehingga
+    tidak bisa dipalsukan pengunjung. Di lokal semua permintaan lewat proxy Next.js (127.0.0.1).
+    """
+    if os.getenv("VERCEL"):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded.split(",")[0].strip():
+            return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 def current_user(auth_token: str | None = Cookie(default=None, alias="auth")) -> dict | None:
     if not auth_token:
         return None
@@ -163,8 +176,16 @@ def register(body: Credentials, response: Response, session: str = Depends(sessi
 
 
 @app.post("/api/auth/login")
-def login(body: Credentials, response: Response, session: str = Depends(session_id)):
-    return sign_in(response, session, lambda c: auth.authenticate(c, body.username, body.password))
+def login(
+    body: Credentials,
+    request: Request,
+    response: Response,
+    session: str = Depends(session_id),
+):
+    ip = client_ip(request)
+    return sign_in(
+        response, session, lambda c: auth.authenticate(c, body.username, body.password, ip=ip)
+    )
 
 
 @app.post("/api/auth/demo")
