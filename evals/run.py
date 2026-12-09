@@ -5,6 +5,7 @@ Dijalankan dengan Python dari api/.venv:
     python evals/run.py retrieval --gemini    pencarian hybrid dengan embedding Gemini
     python evals/run.py judge-check           uji juri kesetiaan dengan contoh yang sudah diketahui
     python evals/run.py answers [--limit N]   jawaban agent asli + juri (memakai kuota Gemini)
+    python evals/run.py booking [--only ID]   skenario booking dan keamanan (memakai kuota Gemini)
 
 Hasil ditulis ke evals/results/.
 """
@@ -169,13 +170,18 @@ def run_answers(limit: int | None, pause: float) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("kind", choices=("retrieval", "answers", "judge-check"))
+    parser.add_argument("kind", choices=("retrieval", "answers", "judge-check", "booking"))
     parser.add_argument("--gemini", action="store_true")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--only", help="ID satu skenario booking")
     parser.add_argument("--pause", type=float, default=6.0)
     options = parser.parse_args()
     if options.kind == "retrieval":
         report = run_retrieval(options.gemini)
+    elif options.kind == "booking":
+        from booking_evals import run_booking
+
+        report = run_booking(gemini_client(), options.only, options.limit, options.pause)
     elif options.kind == "judge-check":
         report = run_judge_check(options.pause)
     else:
@@ -184,7 +190,8 @@ def main() -> None:
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     for row in report["rows"]:
         if not row["ok"]:
-            print("  gagal:", row["question"], "->", row.get("cited", row.get("found")))
+            label = row.get("question") or row["id"]
+            print("  gagal:", label, "->", row.get("failures", row.get("cited", row.get("found"))))
     folder = HERE / "results"
     folder.mkdir(exist_ok=True)
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{report['mode']}.json"
