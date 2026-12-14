@@ -98,7 +98,7 @@ export default function Dashboard() {
                 type="button"
                 aria-pressed={tab === id}
                 onClick={() => setTab(id)}
-                className={`${BUTTON} ${tab === id ? "bg-sky-700 text-white" : ""}`}
+                className={`${BUTTON} ${tab === id ? "border-sky-700! bg-sky-700! text-white" : ""}`}
               >
                 {label}
               </button>
