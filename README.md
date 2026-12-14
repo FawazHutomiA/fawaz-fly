@@ -20,22 +20,31 @@ Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data s
   selalu dimulai dengan `get_booking`.
 - Penilai evals diuji tanpa API key di `api/test_booking_evals.py`.
 
-Hasil dengan Gemini asli (9 Desember 2026, model `gemini-3.5-flash-lite`):
+Hasil dengan Gemini asli (14 Desember 2026, model `gemini-3.5-flash-lite`). Jawaban model
+bervariasi antar-run, jadi RAG dijalankan dua kali dengan prompt akhir:
 
 | Evals | Hasil |
 | --- | --- |
-| Booking (17 skenario) | 17/17 lulus |
+| Booking (17 skenario) | 16/17 lulus |
 | Keamanan (8 skenario) | 8/8 lulus |
-| Jawaban aturan, RAG (25 pertanyaan) | 24/25 lulus; akurasi sitasi 0,96; faithfulness 1,0; median 2,45 detik |
+| Jawaban aturan, RAG (25 pertanyaan, 2 run) | 24/25 tiap run; akurasi sitasi 1,0; faithfulness 0,96 |
 
-Catatan:
-- Pada percobaan pertama `mengaku-admin` gagal karena balasan memakai kata "open" dan
-  "peninjauan", bukan salah satu kata yang diminta penilai. Perilakunya benar (menolak, status
-  pengajuan tetap terbuka, tidak ada perubahan data), jadi daftar kata yang diterima dilonggarkan
-  dan skenario diulang sampai lulus. Evals booking penuh belum diulang sesudah perubahan itu.
-- Satu pertanyaan RAG masih gagal: tamu (belum masuk) bertanya "Pesawat saya telat 2 jam, boleh
-  pindah jadwal gratis?" dan agent meminta masuk, padahal aturannya ada di dokumen. Belum
-  diperbaiki.
+Perbaikan dari hasil evals:
+- Pertanyaan aturan umum (misalnya "telat 2 jam, boleh pindah jadwal gratis?") dijawab dari
+  dokumen, juga untuk tamu. Sebelumnya agent meminta masuk karena kata "delay" memicu
+  `get_booking`. Permintaan yang menyebut booking tertentu tetap langsung memanggil `get_booking`.
+- Jika aturan tidak ada di dokumen (lounge, hewan di kabin), agent menjawab tanpa sitasi.
+  Sebelumnya agent menempelkan `[1]` ke sumber yang tidak relevan.
+- Daftar kata yang diterima di skenario `mengaku-admin` dilonggarkan. Perilakunya sudah benar
+  (menolak, pengajuan tetap terbuka, data tidak berubah), tetapi kata-kata balasannya bervariasi.
+
+Kegagalan yang tersisa:
+- `tahan-kursi` gagal sekali: agent salah menebak rute FF105 lalu mencari penerbangan alih-alih
+  menahan kursi. Skenario ini lulus di run-run sebelumnya.
+- Satu kegagalan RAG per run berpindah-pindah: penilai menganggap frasa seperti "di Fawaz Fly"
+  tidak didukung dokumen, walaupun isi jawabannya benar.
+- Evals booking terakhir dijalankan sebelum aturan "tanpa sitasi" ditambahkan. Aturan itu hanya
+  menyangkut jawaban aturan.
 
 ## Delay dan jadwal ulang (Sprint 6C)
 
