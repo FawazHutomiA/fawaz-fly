@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { badge, DANGER, PRIMARY, STATUS_LABEL, TABLE, TABLE_WRAP, TD, TH, type OpsBooking } from "@/lib/ops";
 import { rupiah } from "@/lib/types";
-import { Chips, compare, EmptyState, SearchInput, SortHeader, useConfirm, type Sort } from "@/components/ops/ui";
+import { Chips, compare, EmptyState, SearchInput, SortHeader, useConfirm } from "@/components/ops/ui";
+import { useQueryChoice, useQuerySort, useQueryState } from "@/lib/url-state";
 
-type Filter = "all" | "paid" | "held" | "cancelled";
-type Key = "code" | "flight_id" | "status" | "total";
+const FILTERS = ["all", "paid", "held", "cancelled"] as const;
+const KEYS = ["code", "flight_id", "status", "total"] as const;
+type Filter = (typeof FILTERS)[number];
 
 export default function Bookings({
   bookings,
@@ -20,9 +22,10 @@ export default function Bookings({
   requestsOnly?: boolean;
 }) {
   const confirm = useConfirm();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<Sort<Key>>({ key: "code", dir: "asc" });
+  // Filter disimpan di URL: ?q=…&status=…&sort=…
+  const [query, setQuery] = useQueryState("q");
+  const [filter, setFilter] = useQueryChoice<Filter>("status", FILTERS, "all");
+  const [sort, setSort] = useQuerySort(KEYS, { key: "code", dir: "asc" });
 
   const base = requestsOnly ? bookings.filter((b) => b.cancel_request?.status === "open") : bookings;
   const rows = useMemo(() => {

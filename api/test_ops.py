@@ -83,8 +83,11 @@ class OpsTests(unittest.TestCase):
             ops.set_user_disabled(self.conn, "bos", "tidakada", True)
         ops.set_user_disabled(self.conn, "bos", "petugas", True)
         listed = ops.list_users(self.conn)
-        self.assertEqual(listed["passengers"], 1)  # penumpang hanya dihitung, tidak didaftar
-        self.assertNotIn("sari", [u["username"] for u in listed["users"]])
+        self.assertEqual(listed["passengers"], 1)
+        by_name = {u["username"]: u for u in listed["users"]}
+        self.assertEqual(by_name["sari"]["role"], "passenger")  # penumpang ikut terdaftar
+        self.assertEqual([u["role"] for u in listed["users"]][-1], "passenger")  # petugas di atas
+        self.assertNotIn("password", json.dumps(listed))
         self.assertTrue(next(u for u in listed["users"] if u["username"] == "petugas")["disabled"])
         self.assertNotIn(PASSWORD, json.dumps([listed, ops.audit_entries(self.conn)]))
 

@@ -111,15 +111,21 @@ def check_boarding_pass(conn, actor: str, content: str, now: datetime | None = N
 
 
 def list_users(conn) -> dict:
-    """Akun petugas didaftar satu per satu; akun penumpang (email pribadi) hanya dihitung."""
+    """Semua akun (admin, staf, lalu penumpang). Hanya untuk admin; tanpa hash password."""
     users = [
-        {"username": username, "role": role, "disabled": bool(disabled)}
-        for username, role, disabled in conn.execute(
-            "SELECT username, role, disabled FROM users WHERE role IN ('staff', 'admin') "
-            "ORDER BY role, username"
+        {
+            "username": username,
+            "role": role,
+            "disabled": bool(disabled),
+            "verified": bool(verified),
+            "created": created,
+        }
+        for username, role, disabled, verified, created in conn.execute(
+            "SELECT username, role, disabled, verified, created FROM users ORDER BY "
+            "CASE role WHEN 'admin' THEN 0 WHEN 'staff' THEN 1 ELSE 2 END, username"
         )
     ]
-    passengers = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'passenger'").fetchone()[0]
+    passengers = sum(1 for u in users if u["role"] == "passenger")
     return {"users": users, "passengers": passengers}
 
 

@@ -3,12 +3,15 @@
 import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import { FormEvent, useMemo, useState } from "react";
 import { BUTTON, DANGER, FIELD, PRIMARY, TABLE, TABLE_WRAP, TD, TH, type OpsFlight } from "@/lib/ops";
-import DateRange, { type Range } from "@/components/ops/DateRange";
-import { Chips, compare, Drawer, EmptyState, Icon, SearchInput, SortHeader, useConfirm, type Sort } from "@/components/ops/ui";
+import DateRange from "@/components/ops/DateRange";
+import { useQueryChoice, useQueryRange, useQuerySort, useQueryState } from "@/lib/url-state";
+import { Chips, compare, Drawer, EmptyState, Icon, SearchInput, SortHeader, useConfirm } from "@/components/ops/ui";
 
 type OnDelay = (flightId: string, minutes: number, note: string) => Promise<boolean>;
-type Filter = "all" | "delay" | "ontime" | "full";
-type Key = "flight_id" | "date" | "occupancy";
+const FILTERS = ["all", "delay", "ontime", "full"] as const;
+type Filter = (typeof FILTERS)[number];
+const KEYS = ["flight_id", "date", "occupancy"] as const;
+type Key = (typeof KEYS)[number];
 
 const PAGE = 25;
 const occupancy = (f: OpsFlight) => Math.round((f.taken / f.capacity) * 100);
@@ -29,10 +32,11 @@ export default function Flights({
   busy: boolean;
   onDelay: OnDelay;
 }) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [range, setRange] = useState<Range>(null);
-  const [sort, setSort] = useState<Sort<Key>>({ key: "date", dir: "asc" });
+  // Filter disimpan di URL: ?q=…&status=…&from=…&to=…&sort=…
+  const [query, setQuery] = useQueryState("q");
+  const [filter, setFilter] = useQueryChoice<Filter>("status", FILTERS, "all");
+  const [range, setRange] = useQueryRange();
+  const [sort, setSort] = useQuerySort(KEYS, { key: "date", dir: "asc" });
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<OpsFlight | null>(null);
 

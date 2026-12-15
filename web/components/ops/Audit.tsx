@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { TABLE, TABLE_WRAP, TD, TH, type AuditEntry } from "@/lib/ops";
 import { EmptyState, SearchInput, TableSkeleton } from "@/components/ops/ui";
+import { useQueryState } from "@/lib/url-state";
 
 export default function Audit() {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useQueryState("q"); // ?q=… di URL
 
   useEffect(() => {
     api<{ entries: AuditEntry[] }>("/api/ops/audit")

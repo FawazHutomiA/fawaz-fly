@@ -26,7 +26,15 @@ export type OpsBooking = {
 
 export type Overview = { flights: OpsFlight[]; bookings: OpsBooking[] };
 
-export type Account = { username: string; role: string; disabled: boolean };
+export type Account = {
+  username: string;
+  role: "passenger" | "staff" | "admin";
+  disabled: boolean;
+  verified: boolean;
+  created: string;
+};
+
+export const ROLE_LABEL: Record<Account["role"], string> = { admin: "Admin", staff: "Staf", passenger: "Penumpang" };
 
 export type AuditEntry = {
   created: string;
@@ -61,6 +69,7 @@ const BADGES: Record<string, string> = {
   rejected: "bg-red-50 text-red-700 ring-red-200",
   admin: "bg-indigo-50 text-sky-700 ring-indigo-200",
   staff: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+  passenger: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
 /** Kelas label status kecil berwarna, mis. lunas hijau dan ditahan kuning. */

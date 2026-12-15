@@ -7,7 +7,7 @@ import { Icon, type IconName } from "@/components/ops/ui";
 
 /* Halaman ringkasan: angka utama, grafik okupansi per hari dan per rute, serta daftar tindakan. */
 
-type Go = (tab: "requests" | "bookings" | "flights") => void;
+type Go = (tab: "requests" | "bookings" | "flights", query?: string) => void;
 
 const percent = (taken: number, capacity: number) => (capacity ? Math.round((taken / capacity) * 100) : 0);
 const dayLabel = (date: string) =>
@@ -78,7 +78,7 @@ export default function Overview({ data, onGo }: { data: Data; onGo: Go }) {
         <ActionList
           title="Penerbangan delay"
           empty="Semua penerbangan tepat waktu."
-          onMore={delayed.length ? () => onGo("flights") : undefined}
+          onMore={delayed.length ? () => onGo("flights", "status=delay") : undefined}
           items={delayed.slice(0, 5).map((f) => ({
             key: f.flight_id,
             main: `${f.flight_id.split("-")[0]} · ${f.origin} → ${f.destination}`,

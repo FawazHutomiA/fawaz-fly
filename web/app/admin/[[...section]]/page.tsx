@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import Accounts from "@/components/ops/Accounts";
 import Audit from "@/components/ops/Audit";
@@ -30,9 +31,31 @@ const TITLES: Record<Tab, [string, string]> = {
   bookings: ["Semua booking", "Booking yang dibuat lewat aplikasi."],
   flights: ["Penerbangan", "Okupansi kursi dan status delay per penerbangan."],
   verify: ["Verifikasi boarding pass", "Periksa keaslian boarding pass di gerbang."],
-  accounts: ["Akun petugas", "Buat dan nonaktifkan akun staf atau admin."],
+  accounts: ["Akun", "Semua akun penumpang dan petugas. Buat akun petugas atau nonaktifkan akun."],
   audit: ["Log audit", "Catatan semua perubahan yang dilakukan petugas."],
 };
+
+/** Alamat tiap menu: /admin, /admin/pembatalan, /admin/booking, dan seterusnya. */
+const SLUGS: Record<Tab, string> = {
+  overview: "",
+  requests: "pembatalan",
+  bookings: "booking",
+  flights: "penerbangan",
+  verify: "verifikasi",
+  accounts: "akun",
+  audit: "audit",
+};
+const ADMIN_ONLY: Tab[] = ["accounts", "audit"];
+
+function tabFromPath(pathname: string): Tab | null {
+  const slug = pathname.split("/")[2] ?? "";
+  return (Object.keys(SLUGS) as Tab[]).find((t) => SLUGS[t] === slug) ?? null;
+}
+
+function pathOf(tab: Tab, query = "") {
+  const path = SLUGS[tab] ? `/admin/${SLUGS[tab]}` : "/admin";
+  return query ? `${path}?${query}` : path;
+}
 
 const REFRESH_MS = 30_000;
 
@@ -40,7 +63,10 @@ export default function Dashboard() {
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <Panel />
+        {/* useSearchParams (filter di URL) butuh batas Suspense. */}
+        <Suspense fallback={<div className="min-h-dvh bg-slate-100" />}>
+          <Panel />
+        </Suspense>
       </ConfirmProvider>
     </ToastProvider>
   );
@@ -50,7 +76,7 @@ function Panel() {
   const { user, ready, logout } = useAuth();
   const { notify } = useToast();
   const [data, setData] = useState<Overview | null>(null);
-  const [tab, setTab] = useState<Tab>("overview");
+  const pathname = usePathname();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -59,6 +85,13 @@ function Panel() {
   const [collapsed, setCollapsed] = useState(false);
   const role = user?.role;
   const allowed = role === "staff" || role === "admin";
+  const found = tabFromPath(pathname);
+  const tab: Tab = found && (role === "admin" || !ADMIN_ONLY.includes(found)) ? found : "overview";
+  // Ganti menu = ganti URL (bisa di-refresh, dibagikan, dan memakai tombol Kembali).
+  // pushState tanpa memuat ulang halaman; Next.js menyelaraskan usePathname dengannya.
+  const setTab = useCallback((next: Tab, query = "") => {
+    window.history.pushState(null, "", pathOf(next, query));
+  }, []);
   const busyRef = useRef(false);
   useSlashToSearch();
 
@@ -78,7 +111,6 @@ function Panel() {
   useEffect(() => {
     setData(null); // jangan tampilkan data akun sebelumnya
     setError("");
-    setTab("overview");
     load();
   }, [load, user?.username]);
 
@@ -102,6 +134,12 @@ function Panel() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [tab]);
+  // Alamat yang tidak dikenal atau menu khusus admin untuk staf: rapikan ke /admin.
+  useEffect(() => {
+    if (ready && allowed && tabFromPath(pathname) !== tab) {
+      window.history.replaceState(null, "", "/admin");
+    }
+  }, [ready, allowed, pathname, tab]);
 
   const toggleSidebar = () => {
     localStorage.setItem("ops-sidebar", collapsed ? "0" : "1");
@@ -175,12 +213,16 @@ function Panel() {
             Menu
           </p>
           {tabs.map(([id, label, count]) => (
-            <button
+            <a
               key={id}
-              type="button"
+              href={pathOf(id)}
               title={collapsed ? label : undefined}
               aria-current={tab === id ? "page" : undefined}
-              onClick={() => setTab(id)}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // buka di tab baru
+                e.preventDefault();
+                setTab(id);
+              }}
               className={
                 "relative flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition " +
                 (tab === id ? "bg-sky-700 text-white shadow-lg shadow-black/20" : "hover:bg-white/10 hover:text-white")
@@ -194,7 +236,7 @@ function Panel() {
                   {count}
                 </span>
               )}
-            </button>
+            </a>
           ))}
         </nav>
         <div className="hidden border-t border-white/10 p-3 md:block">
