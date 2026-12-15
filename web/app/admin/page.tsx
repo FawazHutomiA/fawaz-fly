@@ -17,6 +17,7 @@ import {
   useSlashToSearch,
   useToast,
 } from "@/components/ops/ui";
+import PasswordInput from "@/components/PasswordInput";
 import { api } from "@/lib/api";
 import { BUTTON, FIELD, type Overview } from "@/lib/ops";
 
@@ -353,7 +354,7 @@ function Gate() {
               <input required minLength={3} maxLength={20} autoComplete="username" aria-label="Username"
                 placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)}
                 className={FIELD} />
-              <input required type="password" minLength={8} maxLength={72} autoComplete="current-password"
+              <PasswordInput required minLength={8} maxLength={72} autoComplete="current-password"
                 aria-label="Password" placeholder="Password" value={password}
                 onChange={(e) => setPassword(e.target.value)} className={FIELD} />
               <button disabled={busy} className="rounded-lg bg-sky-700 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-300/50 hover:bg-sky-800 disabled:opacity-50">

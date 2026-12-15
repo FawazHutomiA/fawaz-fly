@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, FormEvent, useCallback, useContext, useEffect, useState } from "react";
+import PasswordInput from "@/components/PasswordInput";
 import { api, ApiError } from "@/lib/api";
 
 export type User = { username: string; role: "passenger" | "staff" | "admin" };
@@ -92,6 +93,7 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [unverified, setUnverified] = useState(false);
   const [sentTo, setSentTo] = useState("");
@@ -113,6 +115,10 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
   function submit(event: FormEvent) {
     event.preventDefault();
     setUnverified(false);
+    if (mode === "register" && password !== confirm) {
+      setError("Konfirmasi password tidak sama.");
+      return;
+    }
     attempt(async () => {
       if (mode === "register") {
         const data = await api<{ email: string }>("/api/auth/register", "POST", { email, password });
@@ -134,6 +140,7 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
 
   function switchMode(next: "login" | "register") {
     setMode(next);
+    setConfirm("");
     setError("");
     setUnverified(false);
     setSentTo("");
@@ -182,9 +189,8 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
                 onChange={(e) => setEmail(e.target.value)}
                 className={FIELD}
               />
-              <input
+              <PasswordInput
                 required
-                type="password"
                 minLength={8}
                 maxLength={72}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
@@ -194,6 +200,27 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
                 onChange={(e) => setPassword(e.target.value)}
                 className={FIELD}
               />
+              {mode === "register" && (
+                <>
+                  <PasswordInput
+                    required
+                    minLength={8}
+                    maxLength={72}
+                    autoComplete="new-password"
+                    aria-label="Konfirmasi password"
+                    aria-invalid={!!confirm && confirm !== password}
+                    placeholder="Ulangi password"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    className={`${FIELD} ${confirm && confirm !== password ? "border-red-300! bg-red-50/50!" : ""}`}
+                  />
+                  {confirm && (
+                    <p className={`text-xs ${confirm === password ? "text-emerald-700" : "text-red-600"}`} aria-live="polite">
+                      {confirm === password ? "✓ Password cocok" : "Password belum sama"}
+                    </p>
+                  )}
+                </>
+              )}
               {error && (
                 <p role="alert" className="text-sm text-red-600">
                   {error}

@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { badge, BUTTON, CARD, DANGER, FIELD, PRIMARY, TABLE, TABLE_WRAP, TD, TH, type Account } from "@/lib/ops";
+import PasswordInput from "@/components/PasswordInput";
 import Select from "@/components/Select";
 import { Icon, TableSkeleton, useConfirm, useToast } from "@/components/ops/ui";
 
@@ -71,7 +72,7 @@ export default function Accounts({ me }: { me: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <input required minLength={3} maxLength={20} autoComplete="off" aria-label="Username baru"
             placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} className={FIELD} />
-          <input required type="password" minLength={8} maxLength={72} autoComplete="new-password"
+          <PasswordInput required minLength={8} maxLength={72} autoComplete="new-password"
             aria-label="Password baru" placeholder="Password" value={password}
             onChange={(e) => setPassword(e.target.value)} className={FIELD} />
           <Select label="Peran" value={role} onChange={setRole} className="w-40" options={[
