@@ -40,7 +40,7 @@ def _since(**delta) -> str:
 def _record_usage(conn, owner: str, guest: bool) -> None:
     count = "SELECT COUNT(*) FROM usage_log WHERE created > ?"
     if conn.execute(count, (_since(days=1),)).fetchone()[0] >= MAX_PER_DAY:
-        raise Rejected(429, "Kuota demo hari ini sudah habis. Coba lagi besok.")
+        raise Rejected(429, "Kuota chat hari ini sudah habis. Coba lagi besok.")
     mine = conn.execute(count + " AND session_id = ?", (_since(hours=1), owner))
     if mine.fetchone()[0] >= (MAX_GUEST_PER_HOUR if guest else MAX_PER_SESSION_PER_HOUR):
         hint = " Masuk untuk kuota lebih besar." if guest else ""

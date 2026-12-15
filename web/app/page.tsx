@@ -108,11 +108,6 @@ export default function Home() {
             Tanya jadwal, harga, kursi, dan aturan bagasi. Asisten AI Fawaz Fly mencarikan, Anda yang
             memutuskan.
           </p>
-          <p className="max-w-md text-xs text-slate-500">
-            Demo portofolio: maskapai, jadwal, harga, dan pembayaran fiktif. Gunakan nama dummy; isi
-            chat diproses Gemini API. Untuk usia 18 tahun ke atas. Cari dan tanya tanpa akun; memesan
-            perlu masuk.
-          </p>
         </div>
         <HeroTicket />
       </section>

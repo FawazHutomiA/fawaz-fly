@@ -330,7 +330,7 @@ function Gate() {
             Kelola pembatalan, delay penerbangan, verifikasi boarding pass, dan akun petugas.
           </p>
         </div>
-        <p className="text-xs text-slate-400">Demo portofolio: maskapai dan data fiktif.</p>
+        <span />
       </section>
 
       <section className="flex items-center justify-center bg-slate-100 p-6">

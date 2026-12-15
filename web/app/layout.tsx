@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Fawaz Fly",
-  description: "Demo portofolio asisten maskapai fiktif berbasis AI agent",
+  description: "Asisten maskapai Fawaz Fly berbasis AI agent",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -217,9 +217,6 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
             </button>
           </>
         )}
-        <p className="text-xs text-slate-500">
-          Demo portofolio: jangan memakai password yang Anda gunakan di layanan lain.
-        </p>
       </section>
     </div>
   );

@@ -50,8 +50,7 @@ def send_verification(email: str, token: str) -> None:
         "Halo,\n\n"
         "Klik link berikut untuk memverifikasi email akun Fawaz Fly Anda:\n"
         f"{link}\n\n"
-        "Link berlaku 24 jam. Abaikan email ini jika Anda tidak mendaftar.\n\n"
-        "Fawaz Fly adalah demo portofolio dengan maskapai fiktif."
+        "Link berlaku 24 jam. Abaikan email ini jika Anda tidak mendaftar."
     )
     message.add_alternative(
         f"""<div style="font-family:Arial,sans-serif;color:#0b1b4d;max-width:480px">
@@ -60,7 +59,7 @@ def send_verification(email: str, token: str) -> None:
 <p><a href="{link}" style="display:inline-block;background:#2418e8;color:#fff;padding:12px 20px;
 border-radius:10px;text-decoration:none;font-weight:bold">Verifikasi email</a></p>
 <p style="color:#6b7390;font-size:13px">Link berlaku 24 jam. Abaikan email ini jika Anda tidak
-mendaftar. Fawaz Fly adalah demo portofolio dengan maskapai fiktif.</p>
+mendaftar.</p>
 </div>""",
         subtype="html",
     )

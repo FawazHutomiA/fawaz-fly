@@ -15,7 +15,7 @@ from schedule import local_now
 
 HOLD_MINUTES = 10
 MAX_SEATS = 4
-MAX_ACTIVE_HOLDS = 50  # semua pengunjung, agar kursi demo tidak diborong
+MAX_ACTIVE_HOLDS = 50  # semua pengunjung, agar kursi tidak diborong
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # tanpa 0/O dan 1/I
 NAME_PATTERN = re.compile(r"[^\W\d_](?:[^\W\d_]|[ .'-]){1,39}")
 CHECKIN_OPENS = timedelta(hours=24)  # sebelum berangkat
