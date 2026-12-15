@@ -6,6 +6,7 @@ import { useAuth } from "@/components/Auth";
 import SiteNav from "@/components/SiteNav";
 import BookingPanel from "@/components/BookingPanel";
 import FlightList from "@/components/FlightList";
+import Markdown from "@/components/Markdown";
 import SeatMap from "@/components/SeatMap";
 import { api } from "@/lib/api";
 import type { Booking, ChatMessage, Source, TraceItem } from "@/lib/types";
@@ -136,16 +137,16 @@ export default function Home() {
           {messages.map((m, i) => (
             <div key={i} className="flex flex-col gap-2">
               {m.trace && <Cards trace={m.trace} onShowSeats={setSeatFlight} />}
-              <p
+              <div
                 className={
-                  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 " +
+                  "max-w-[85%] break-words rounded-2xl px-4 py-2 " +
                   (m.from === "user"
-                    ? "self-end bg-sky-700 text-white shadow-lg shadow-indigo-300/40"
+                    ? "self-end whitespace-pre-wrap bg-sky-700 text-white shadow-lg shadow-indigo-300/40"
                     : "self-start bg-slate-100")
                 }
               >
-                {m.text}
-              </p>
+                {m.from === "user" ? m.text : <Markdown text={m.text} />}
+              </div>
               {m.sources?.map((s) => (
                 <details key={s.source_id} className="max-w-[85%] text-xs text-slate-500">
                   <summary className="cursor-pointer">
