@@ -5,17 +5,22 @@ Jalankan: python -m uvicorn main:app --reload --env-file .env --port 8000
 
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import aftersales
 import auth
 import chat
 import checkin
 import delays
+import logs
 import mailer
 import ops
 from agent import create_client
@@ -25,6 +30,8 @@ from schedule import ensure_schedule
 from tools import FlightTools
 
 lock = threading.Lock()  # satu pesan chat diproses pada satu waktu
+logs.setup()
+log = logs.log
 
 
 @asynccontextmanager
@@ -34,6 +41,8 @@ async def lifespan(app: FastAPI):
     if os.getenv("VERCEL") and not database_url().startswith("postgres"):
         raise RuntimeError("Di Vercel, DATABASE_URL (PostgreSQL) wajib diisi")
     app.state.client = create_client()
+    db = database_url()
+    log.info("API siap. Database: %s", "PostgreSQL" if db.startswith("postgres") else f"SQLite {db}")
     yield
 
 
@@ -59,8 +68,57 @@ async def require_client_header(request: Request, call_next):
     """Perlindungan CSRF: situs lain tidak bisa menambah header ini tanpa izin CORS."""
     name, value = CLIENT_HEADER
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(name) != value:
+        log.warning("Ditolak: header %s tidak ada (perlindungan CSRF)", name)
         return JSONResponse({"detail": "Permintaan ditolak"}, status_code=403)
     return await call_next(request)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """Satu baris log per permintaan + ID untuk menelusuri error. Dipasang terakhir = paling luar."""
+    rid = logs.new_request_id(request.headers.get("x-vercel-id") or request.headers.get("x-request-id"))
+    method, path = request.method, request.url.path
+    started = time.perf_counter()
+    log.debug("→ %s %s", method, path)
+    try:
+        response = await call_next(request)
+    except Exception:
+        ms = (time.perf_counter() - started) * 1000
+        log.exception("✗ %s %s 500 (%.0f ms) %s — error tak tertangani", method, path, ms,
+                      getattr(request.state, "actor", "tamu"))
+        return JSONResponse(
+            {"detail": "Terjadi kesalahan di server. Coba lagi.", "request_id": rid},
+            status_code=500,
+            headers={"X-Request-ID": rid},
+        )
+    ms = (time.perf_counter() - started) * 1000
+    status = response.status_code
+    level = 40 if status >= 500 else 30 if status >= 400 else 20  # ERROR / WARNING / INFO
+    if path != "/api/health":
+        log.log(level, "← %s %s %d (%.0f ms) %s ip=%s", method, path, status, ms,
+                getattr(request.state, "actor", "tamu"), client_ip(request))
+    response.headers["X-Request-ID"] = rid
+    return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def log_http_error(request: Request, exc: StarletteHTTPException):
+    """Cetak alasan penolakan (mis. password salah, kursi terisi) agar terlihat di terminal."""
+    if exc.status_code >= 400 and exc.status_code != 404:
+        cause = exc.__cause__
+        # Tampilkan sebab asli hanya jika menambah informasi (mis. pesan error SMTP/database).
+        extra = f" ← {type(cause).__name__}: {cause}" if cause and str(cause) not in str(exc.detail) else ""
+        log.log(40 if exc.status_code >= 500 else 30, "%d %s%s", exc.status_code, exc.detail, extra)
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(RequestValidationError)
+async def log_validation_error(request: Request, exc: RequestValidationError):
+    problems = "; ".join(
+        f"{'.'.join(str(p) for p in e.get('loc', []))}: {e.get('msg')}" for e in exc.errors()[:5]
+    )
+    log.warning("422 input tidak valid: %s", problems)
+    return await request_validation_exception_handler(request, exc)
 
 
 def _set_cookie(response: Response, name: str, value: str, seconds: int) -> None:
@@ -94,14 +152,19 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def current_user(auth_token: str | None = Cookie(default=None, alias="auth")) -> dict | None:
+def current_user(
+    request: Request, auth_token: str | None = Cookie(default=None, alias="auth")
+) -> dict | None:
     if not auth_token:
         return None
     conn = database()
     try:
-        return auth.user_for(conn, auth_token)
+        user = auth.user_for(conn, auth_token)
     finally:
         conn.close()
+    if user:  # dibaca middleware log; contextvar dari thread dependency tidak terbawa keluar
+        request.state.actor = logs.user_label(user)
+    return user
 
 
 def require(permission: str):

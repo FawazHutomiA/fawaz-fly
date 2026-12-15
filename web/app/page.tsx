@@ -249,12 +249,6 @@ function Cards({ trace, onShowSeats }: { trace: TraceItem[]; onShowSeats: (id: s
           Buka peta kursi {id}
         </button>
       ))}
-      {trace.length > 0 && (
-        <details className="text-xs text-slate-500">
-          <summary>Tool dipakai: {trace.map((t) => t.tool).join(", ")}</summary>
-          <pre className="whitespace-pre-wrap break-all">{JSON.stringify(trace, null, 2)}</pre>
-        </details>
-      )}
     </>
   );
 }

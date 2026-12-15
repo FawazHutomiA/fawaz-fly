@@ -1,8 +1,10 @@
 """Agent loop dengan Gemini Interactions API."""
 
 import json
+import time
 from datetime import datetime
 
+from logs import log, short, summarize
 from schedule import AIRPORTS, DAYS_AHEAD, local_now
 from tools import TOOL_DECLARATIONS
 
@@ -88,7 +90,8 @@ def reply(client, tools, history: list, message: str, trace: list) -> str:
     pending = history + [{"type": "user_input", "content": [{"type": "text", "text": message}]}]
     system = system_prompt(tools.now, tools.role)
 
-    for _ in range(MAX_STEPS):
+    for step in range(1, MAX_STEPS + 1):
+        started = time.perf_counter()
         interaction = client.interactions.create(
             model=MODEL,
             system_instruction=system,
@@ -97,17 +100,23 @@ def reply(client, tools, history: list, message: str, trace: list) -> str:
             store=False,
         )
         steps = interaction.steps or []
+        log.debug("  gemini langkah %d: %d step (%.0f ms)", step, len(steps),
+                  (time.perf_counter() - started) * 1000)
         pending.extend(s.model_dump(mode="json") for s in steps)  # termasuk step "thought"
 
         calls = [s for s in steps if s.type == "function_call"]
         if not calls:
             if not interaction.output_text:
+                log.warning("  Gemini tidak mengembalikan teks di langkah %d; memakai jawaban cadangan", step)
                 return FALLBACK
             history[:] = pending
             return interaction.output_text
 
         for call in calls:
+            started = time.perf_counter()
             result = tools.run(call.name, call.arguments)
+            log.info("  tool %s %s → %s (%.0f ms)", call.name, short(call.arguments),
+                     summarize(result), (time.perf_counter() - started) * 1000)
             trace.append({"tool": call.name, "arguments": call.arguments, "result": result})
             pending.append(
                 {
@@ -118,4 +127,5 @@ def reply(client, tools, history: list, message: str, trace: list) -> str:
                 }
             )
 
+    log.warning("  Agent berhenti setelah %d langkah tanpa jawaban akhir; memakai jawaban cadangan", MAX_STEPS)
     return FALLBACK

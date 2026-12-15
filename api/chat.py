@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 
 import auth
@@ -74,14 +75,17 @@ def handle(conn, client, session_id: str, message: str, user: dict | None = None
     owner = auth.owner_of(user, session_id)
     _record_usage(conn, owner, guest=user is None)
     history, trace = _history(conn, session_id, owner), []
+    started = time.perf_counter()
+    log.info("  chat: pesan %d karakter, %s", len(message), "riwayat %d langkah" % len(history))
     try:
         embedder = GeminiEmbedder(client) if hasattr(client, "models") else None
         tools = FlightTools(
             conn, session_id=owner, embedder=embedder, role=auth.role_of(user)
         )
         text = reply(client, tools, history, message, trace)
-    except Exception:  # detail error hanya di log, tidak dikirim ke pengunjung
-        log.exception("Agent gagal")
+    except Exception as e:  # detail error hanya di log, tidak dikirim ke pengunjung
+        log.exception("  Agent gagal setelah %d tool [%s]: %s: %s", len(trace),
+                      ", ".join(t["tool"] for t in trace) or "-", type(e).__name__, e)
         return {"reply": FALLBACK, "trace": trace, "sources": []}
     with conn:
         conn.execute(
@@ -95,4 +99,7 @@ def handle(conn, client, session_id: str, message: str, user: dict | None = None
             (session_id, owner),
         )
     text, sources = cite(text, trace)
+    log.info("  chat selesai: %d tool [%s], %d sumber, %d karakter balasan (%.1f s)", len(trace),
+             ", ".join(t["tool"] for t in trace) or "-", len(sources), len(text),
+             time.perf_counter() - started)
     return {"reply": text, "trace": trace, "sources": sources}

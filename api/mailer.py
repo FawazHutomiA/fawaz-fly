@@ -14,6 +14,8 @@ import smtplib
 from email.message import EmailMessage
 from urllib.parse import quote
 
+from logs import log
+
 SMTP_HOST, SMTP_PORT = "smtp.gmail.com", 465
 
 
@@ -28,6 +30,12 @@ def app_url() -> str:
     return url or "http://localhost:3000"
 
 
+def mask(email: str) -> str:
+    """bu***@example.com: cukup untuk menelusuri, tanpa mencetak alamat lengkap di log."""
+    name, _, domain = email.partition("@")
+    return f"{name[:2]}***@{domain}"
+
+
 def verification_link(token: str) -> str:
     return f"{app_url()}/verify?token={quote(token)}"
 
@@ -39,7 +47,7 @@ def send_verification(email: str, token: str) -> None:
     if not (sender and password):
         if os.getenv("VERCEL"):
             raise MailError("Pengiriman email belum diatur")
-        print(f"[mailer] Link verifikasi untuk {email}: {link}", flush=True)
+        log.info("Email belum diatur (lokal). Link verifikasi untuk %s: %s", mask(email), link)
         return
 
     message = EmailMessage()
@@ -68,4 +76,7 @@ mendaftar.</p>
             smtp.login(sender, password)
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as e:
+        log.error("Gagal kirim email verifikasi ke %s lewat %s:%s: %s: %s",
+                  mask(email), SMTP_HOST, SMTP_PORT, type(e).__name__, e)
         raise MailError("Email verifikasi gagal dikirim") from e
+    log.info("Email verifikasi terkirim ke %s", mask(email))
