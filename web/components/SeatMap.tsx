@@ -47,6 +47,10 @@ export default function SeatMap({
   }
 
   async function hold() {
+    if (!selected.length) {
+      setMessage("Pilih minimal satu kursi dulu.");
+      return;
+    }
     setBusy(true);
     try {
       await api("/api/holds", "POST", { flight_id: flightId, seats: selected });
@@ -120,7 +124,7 @@ export default function SeatMap({
           ))}
         </div>
         <footer className="flex flex-col gap-2 border-t border-slate-200 pt-3">
-          <p className="min-h-10 text-sm" aria-live="polite">
+          <p className={`min-h-10 text-sm ${message ? "font-medium text-red-600" : ""}`} aria-live="polite">
             {message ||
               (selected.length
                 ? `Dipilih: ${selected.join(", ")} · ${rupiah(total ?? 0)}` +
@@ -130,7 +134,7 @@ export default function SeatMap({
           <button
             type="button"
             onClick={user ? hold : openLogin}
-            disabled={busy || staff || (user !== null && !selected.length)}
+            disabled={busy || staff}
             className="rounded-xl bg-sky-700 px-4 py-2 text-white disabled:opacity-50"
           >
             {staff

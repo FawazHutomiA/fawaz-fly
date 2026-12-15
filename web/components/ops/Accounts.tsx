@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { badge, BUTTON, CARD, DANGER, FIELD, PRIMARY, TABLE, TABLE_WRAP, TD, TH, type Account } from "@/lib/ops";
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import PasswordInput from "@/components/PasswordInput";
 import Select from "@/components/Select";
 import { Icon, TableSkeleton, useConfirm, useToast } from "@/components/ops/ui";
@@ -15,6 +16,7 @@ export default function Accounts({ me }: { me: string }) {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("staff");
   const [busy, setBusy] = useState(false);
+  const { errors, validate, clear } = useFieldErrors();
   const { notify } = useToast();
   const confirm = useConfirm();
 
@@ -56,6 +58,7 @@ export default function Accounts({ me }: { me: string }) {
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (!validate(event.currentTarget)) return;
     if (await act("/api/ops/users", { username, password, role }, `Akun ${username} dibuat.`)) {
       setUsername("");
       setPassword("");
@@ -64,17 +67,26 @@ export default function Accounts({ me }: { me: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <form onSubmit={create} className={`${CARD} flex flex-col gap-3`}>
+      <form onSubmit={create} noValidate className={`${CARD} flex flex-col gap-3`}>
         <div>
           <h2 className="font-bold">Tambah akun petugas</h2>
           <p className="text-xs text-slate-500">Staf bisa memutuskan pembatalan dan verifikasi boarding pass. Admin juga bisa mengatur delay dan akun.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input required minLength={3} maxLength={20} autoComplete="off" aria-label="Username baru"
-            placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} className={FIELD} />
-          <PasswordInput required minLength={8} maxLength={72} autoComplete="new-password"
-            aria-label="Password baru" placeholder="Password" value={password}
-            onChange={(e) => setPassword(e.target.value)} className={FIELD} />
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="flex flex-col gap-1">
+            <input required name="username" minLength={3} maxLength={20} autoComplete="off" aria-label="Username"
+              aria-invalid={!!errors.username} placeholder="Username" value={username}
+              onChange={(e) => { setUsername(e.target.value); clear("username"); }}
+              className={`${FIELD} ${errors.username ? INVALID : ""}`} />
+            <FieldError message={errors.username} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <PasswordInput required name="password" minLength={8} maxLength={72} autoComplete="new-password"
+              aria-label="Password" aria-invalid={!!errors.password} placeholder="Password" value={password}
+              onChange={(e) => { setPassword(e.target.value); clear("password"); }}
+              className={`${FIELD} ${errors.password ? INVALID : ""}`} />
+            <FieldError message={errors.password} />
+          </div>
           <Select label="Peran" value={role} onChange={setRole} className="w-40" options={[
             { value: "staff", label: "Staf", hint: "Pembatalan dan verifikasi" },
             { value: "admin", label: "Admin", hint: "Semua akses, termasuk akun" },

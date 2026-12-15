@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import Select from "@/components/Select";
 import { FormEvent, useState } from "react";
 import { CheckIn, ExtrasForm, ExtrasSummary } from "@/components/CheckInExtras";
@@ -19,6 +20,7 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { errors, validate, clear, show } = useFieldErrors();
 
   const base = `/api/bookings/${booking.code}`;
   const current = booking.seats.includes(oldSeat) ? oldSeat : booking.seats[0];
@@ -42,11 +44,13 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
 
   function propose(event: FormEvent) {
     event.preventDefault();
+    if (!validate(event.currentTarget)) return;
     act(`${base}/seat-change`, "POST", { old_seat: current, new_seat: newSeat });
   }
 
   function cancel(event: FormEvent) {
     event.preventDefault();
+    if (!validate(event.currentTarget)) return;
     act(`${base}/cancel-request`, "POST", { reason });
   }
 
@@ -93,15 +97,27 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
                 </p>
                 {change.exit_row && (
                   <label className="flex gap-2">
-                    <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={accepted}
+                      onChange={(e) => {
+                        setAccepted(e.target.checked);
+                        clear("exit");
+                      }}
+                    />
                     Penumpang dewasa, sehat, dan bersedia membantu saat evakuasi.
                   </label>
                 )}
+                <FieldError message={errors.exit} />
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={busy || (change.exit_row && !accepted)}
-                    onClick={() => act(`${base}/seat-change/confirm`, "POST", { accept_exit_row: accepted })}
+                    disabled={busy}
+                    onClick={() =>
+                      change.exit_row && !accepted
+                        ? show("exit", "Centang pernyataan kursi darurat dulu.")
+                        : act(`${base}/seat-change/confirm`, "POST", { accept_exit_row: accepted })
+                    }
                     className="rounded-full bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50"
                   >
                     Konfirmasi ganti kursi
@@ -112,7 +128,7 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
                 </div>
               </div>
             ) : (
-              <form onSubmit={propose} className="flex flex-wrap items-center gap-2 text-sm">
+              <form onSubmit={propose} noValidate className="flex flex-wrap items-center gap-2 text-sm">
                 <label className="flex items-center gap-1">
                   Ganti
                   <Select label="Kursi lama" value={current} onChange={setOldSeat}
@@ -122,32 +138,45 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
                   menjadi
                   <input
                     required
+                    name="seat"
                     maxLength={3}
+                    data-label="Kursi baru"
+                    aria-invalid={!!errors.seat}
                     placeholder="15C"
                     value={newSeat}
-                    onChange={(e) => setNewSeat(e.target.value)}
-                    className={`${FIELD} w-20 uppercase`}
+                    onChange={(e) => {
+                      setNewSeat(e.target.value);
+                      clear("seat");
+                    }}
+                    className={`${FIELD} w-20 uppercase ${errors.seat ? INVALID : ""}`}
                   />
                 </label>
                 <button disabled={busy} className={BUTTON}>
                   Cek biaya
                 </button>
+                <FieldError message={errors.seat} className="basis-full" />
               </form>
             )}
-            <form onSubmit={cancel} className="flex gap-2">
+            <form onSubmit={cancel} noValidate className="flex flex-wrap gap-2">
               <input
                 required
+                name="reason"
                 minLength={3}
                 maxLength={300}
                 aria-label="Alasan pembatalan"
+                aria-invalid={!!errors.reason}
                 placeholder="Alasan pembatalan"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className={`${FIELD} min-w-0 flex-1`}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  clear("reason");
+                }}
+                className={`${FIELD} min-w-0 flex-1 ${errors.reason ? INVALID : ""}`}
               />
               <button disabled={busy} className={BUTTON}>
                 Ajukan batal
               </button>
+              <FieldError message={errors.reason} className="basis-full" />
             </form>
           </div>
         </details>

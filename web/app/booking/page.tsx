@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import SiteNav from "@/components/SiteNav";
 import BookingPanel from "@/components/BookingPanel";
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import { api } from "@/lib/api";
 import type { Booking } from "@/lib/types";
 
@@ -17,9 +18,12 @@ export default function CheckBooking() {
   const [busy, setBusy] = useState(false);
   const { user, ready, openLogin } = useAuth();
   const isPassenger = user?.role === "passenger";
+  const { errors, validate, clear } = useFieldErrors();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
+    if (!validate(event.currentTarget)) return;
     setBusy(true);
     setError("");
     setBooking(null);
@@ -61,25 +65,38 @@ export default function CheckBooking() {
           Booking yang ditemukan akan ditautkan ke akun Anda.
         </p>
       )}
-      <form onSubmit={submit} className={isPassenger ? "flex flex-col gap-2" : "hidden"}>
+      <form onSubmit={submit} noValidate className={isPassenger ? "flex flex-col gap-2" : "hidden"}>
         <input
           required
+          name="code"
+          minLength={6}
           maxLength={6}
           aria-label="Kode booking"
+          aria-invalid={!!errors.code}
           placeholder="Kode booking (6 karakter)"
           value={code}
-          onChange={(e) => setCode(e.target.value)}
-          className={`${FIELD} uppercase`}
+          onChange={(e) => {
+            setCode(e.target.value);
+            clear("code");
+          }}
+          className={`${FIELD} uppercase ${errors.code ? INVALID : ""}`}
         />
+        <FieldError message={errors.code} />
         <input
           required
+          name="lastName"
           maxLength={40}
-          aria-label="Nama belakang penumpang"
+          aria-label="Nama belakang"
+          aria-invalid={!!errors.lastName}
           placeholder="Nama belakang salah satu penumpang"
           value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-          className={FIELD}
+          onChange={(e) => {
+            setLastName(e.target.value);
+            clear("lastName");
+          }}
+          className={`${FIELD} ${errors.lastName ? INVALID : ""}`}
         />
+        <FieldError message={errors.lastName} />
         <button disabled={busy} className="rounded-xl bg-sky-700 px-4 py-2 text-white disabled:opacity-50">
           {busy ? "Mencari…" : "Cari booking"}
         </button>

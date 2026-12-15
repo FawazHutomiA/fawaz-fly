@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import ManageBooking from "@/components/ManageBooking";
 import { api } from "@/lib/api";
 import { rupiah, type Booking } from "@/lib/types";
@@ -11,6 +12,7 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { errors, validate, clear } = useFieldErrors();
   const route = `${booking.flight_code} ${booking.origin} → ${booking.destination} · ${booking.date} ${booking.departs}`;
 
   async function act(action: () => Promise<unknown>) {
@@ -28,6 +30,8 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
 
   function pay(event: FormEvent) {
     event.preventDefault();
+    setError("");
+    if (!validate(event.currentTarget)) return;
     act(() =>
       api(`/api/bookings/${booking.code}/pay`, "POST", { names, accept_exit_row: accepted }),
     );
@@ -40,6 +44,7 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
   return (
     <form
       onSubmit={pay}
+      noValidate
       className="flex flex-col gap-2 rounded-2xl border-2 shadow-lg shadow-indigo-100 border-amber-500 bg-white p-3"
     >
       <div className="flex justify-between gap-2">
@@ -48,26 +53,48 @@ export default function BookingPanel({ booking, onChange }: { booking: Booking; 
       </div>
       <p className="text-sm">{route}</p>
       {booking.seats.map((seat) => (
-        <label key={seat} className="flex items-center gap-2 text-sm">
-          <span className="w-10 font-mono">{seat}</span>
-          <input
-            required
-            minLength={2}
-            maxLength={40}
-            autoComplete="off"
-            placeholder="Nama dummy penumpang"
-            value={names[seat] ?? ""}
-            onChange={(e) => setNames({ ...names, [seat]: e.target.value })}
-            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1"
-          />
-        </label>
+        <div key={seat} className="flex flex-col gap-1">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="w-10 font-mono">{seat}</span>
+            <input
+              required
+              name={`name-${seat}`}
+              minLength={2}
+              maxLength={40}
+              autoComplete="off"
+              data-label={`Nama penumpang ${seat}`}
+              aria-invalid={!!errors[`name-${seat}`]}
+              placeholder="Nama dummy penumpang"
+              value={names[seat] ?? ""}
+              onChange={(e) => {
+                setNames({ ...names, [seat]: e.target.value });
+                clear(`name-${seat}`);
+              }}
+              className={`min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 ${errors[`name-${seat}`] ? INVALID : ""}`}
+            />
+          </label>
+          <FieldError message={errors[`name-${seat}`]} className="ml-12" />
+        </div>
       ))}
       {booking.exit_row_seats.length > 0 && (
-        <label className="flex gap-2 text-sm">
-          <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-          Penumpang di {booking.exit_row_seats.join(", ")} berusia dewasa, sehat, dan bersedia
-          membantu saat evakuasi.
-        </label>
+        <div className="flex flex-col gap-1">
+          <label className="flex gap-2 text-sm">
+            <input
+              type="checkbox"
+              required
+              name="exit"
+              data-message="Centang pernyataan kursi darurat dulu."
+              checked={accepted}
+              onChange={(e) => {
+                setAccepted(e.target.checked);
+                clear("exit");
+              }}
+            />
+            Penumpang di {booking.exit_row_seats.join(", ")} berusia dewasa, sehat, dan bersedia
+            membantu saat evakuasi.
+          </label>
+          <FieldError message={errors.exit} />
+        </div>
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, FormEvent, useCallback, useContext, useEffect, useState } from "react";
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import PasswordInput from "@/components/PasswordInput";
 import { api, ApiError } from "@/lib/api";
 
@@ -98,6 +99,7 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
   const [unverified, setUnverified] = useState(false);
   const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
+  const { errors, validate, clear, reset } = useFieldErrors();
 
   async function attempt(action: () => Promise<void>) {
     setBusy(true);
@@ -115,10 +117,9 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
   function submit(event: FormEvent) {
     event.preventDefault();
     setUnverified(false);
-    if (mode === "register" && password !== confirm) {
-      setError("Konfirmasi password tidak sama.");
-      return;
-    }
+    setError("");
+    const mismatch = mode === "register" && confirm !== "" && password !== confirm;
+    if (!validate(event.currentTarget, { confirm: mismatch && "Konfirmasi password tidak sama." })) return;
     attempt(async () => {
       if (mode === "register") {
         const data = await api<{ email: string }>("/api/auth/register", "POST", { email, password });
@@ -141,6 +142,7 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
   function switchMode(next: "login" | "register") {
     setMode(next);
     setConfirm("");
+    reset();
     setError("");
     setUnverified(false);
     setSentTo("");
@@ -177,48 +179,59 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
           </div>
         ) : (
           <>
-            <form onSubmit={submit} className="flex flex-col gap-2">
+            <form onSubmit={submit} noValidate className="flex flex-col gap-2">
               <input
                 required
+                name="email"
                 type={mode === "register" ? "email" : "text"}
                 maxLength={254}
                 autoComplete={mode === "register" ? "email" : "username"}
                 aria-label="Email"
+                aria-invalid={!!errors.email}
                 placeholder="Email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={FIELD}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clear("email");
+                }}
+                className={`${FIELD} ${errors.email ? INVALID : ""}`}
               />
+              <FieldError message={errors.email} />
               <PasswordInput
                 required
+                name="password"
                 minLength={8}
                 maxLength={72}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 aria-label="Password"
+                aria-invalid={!!errors.password}
                 placeholder="Password (minimal 8 karakter)"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={FIELD}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  clear("password");
+                }}
+                className={`${FIELD} ${errors.password ? INVALID : ""}`}
               />
+              <FieldError message={errors.password} />
               {mode === "register" && (
                 <>
                   <PasswordInput
                     required
-                    minLength={8}
+                    name="confirm"
                     maxLength={72}
                     autoComplete="new-password"
                     aria-label="Konfirmasi password"
-                    aria-invalid={!!confirm && confirm !== password}
+                    aria-invalid={!!errors.confirm}
                     placeholder="Ulangi password"
                     value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    className={`${FIELD} ${confirm && confirm !== password ? "border-red-300! bg-red-50/50!" : ""}`}
+                    onChange={(e) => {
+                      setConfirm(e.target.value);
+                      clear("confirm");
+                    }}
+                    className={`${FIELD} ${errors.confirm ? INVALID : ""}`}
                   />
-                  {confirm && (
-                    <p className={`text-xs ${confirm === password ? "text-emerald-700" : "text-red-600"}`} aria-live="polite">
-                      {confirm === password ? "✓ Password cocok" : "Password belum sama"}
-                    </p>
-                  )}
+                  <FieldError message={errors.confirm} />
                 </>
               )}
               {error && (

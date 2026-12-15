@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError, useFieldErrors } from "@/components/FormErrors";
 import Select from "@/components/Select";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
@@ -12,6 +13,7 @@ type Act = (path: string, method: string, body?: unknown) => void;
 
 export function CheckIn({ booking, busy, act }: { booking: Booking; busy: boolean; act: Act }) {
   const [declared, setDeclared] = useState(false);
+  const { errors, clear, show } = useFieldErrors();
 
   if (booking.checked_in) {
     return (
@@ -31,13 +33,25 @@ export function CheckIn({ booking, busy, act }: { booking: Booking; busy: boolea
   return (
     <div className="flex flex-col gap-2 text-sm">
       <label className="flex gap-2">
-        <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={declared}
+          onChange={(e) => {
+            setDeclared(e.target.checked);
+            clear("declare");
+          }}
+        />
         Penumpang tidak membawa barang terlarang, dan power bank hanya dibawa di kabin.
       </label>
+      <FieldError message={errors.declare} />
       <button
         type="button"
-        disabled={busy || !declared}
-        onClick={() => act(`/api/bookings/${booking.code}/check-in`, "POST", { declare_safe: true })}
+        disabled={busy}
+        onClick={() =>
+          declared
+            ? act(`/api/bookings/${booking.code}/check-in`, "POST", { declare_safe: true })
+            : show("declare", "Centang pernyataan barang bawaan dulu.")
+        }
         className={`${PRIMARY} self-start`}
       >
         Check-in sekarang
@@ -62,6 +76,7 @@ export function ExtrasForm({ booking, busy, act }: { booking: Booking; busy: boo
   const base = `/api/bookings/${booking.code}/extras`;
   const current = booking.seats.includes(seat) ? seat : booking.seats[0];
   const pending = booking.pending_extras;
+  const { errors, reset, show } = useFieldErrors();
 
   if (pending) {
     return (
@@ -87,24 +102,26 @@ export function ExtrasForm({ booking, busy, act }: { booking: Booking; busy: boo
 
   function propose(event: FormEvent) {
     event.preventDefault();
+    if (kg === "0" && !meal) return show("extras", "Pilih bagasi tambahan atau makanan dulu.");
     act(base, "POST", { seat: current, baggage_kg: Number(kg), meal });
   }
 
   return (
-    <form onSubmit={propose} className="flex flex-wrap items-center gap-2 text-sm">
+    <form onSubmit={propose} noValidate className="flex flex-wrap items-center gap-2 text-sm">
       <Select label="Penumpang" value={current} onChange={setSeat}
         options={booking.seats.map((s) => ({ value: s, label: `${s} ${booking.passengers[s] ?? ""}`.trim() }))} />
-      <Select label="Bagasi tambahan" value={kg} onChange={setKg}
+      <Select label="Bagasi tambahan" value={kg} onChange={(v) => { setKg(v); reset(); }}
         options={[0, 5, 10, 15, 20].map((n) => ({
           value: String(n),
           label: n ? `+${n} kg` : "Tanpa bagasi",
           hint: n ? rupiah(n * 40000) : undefined,
         }))} />
-      <Select label="Makanan" value={meal} onChange={setMeal}
+      <Select label="Makanan" value={meal} onChange={(v) => { setMeal(v); reset(); }}
         options={[{ value: "", label: "Tanpa makanan" }, ...Object.entries(MEALS).map(([id, label]) => ({ value: id, label }))]} />
-      <button disabled={busy || (kg === "0" && !meal)} className={BUTTON}>
+      <button disabled={busy} className={BUTTON}>
         Cek harga
       </button>
+      <FieldError message={errors.extras} className="basis-full" />
     </form>
   );
 }

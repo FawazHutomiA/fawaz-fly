@@ -17,6 +17,7 @@ import {
   useSlashToSearch,
   useToast,
 } from "@/components/ops/ui";
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import PasswordInput from "@/components/PasswordInput";
 import { api } from "@/lib/api";
 import { BUTTON, FIELD, type Overview } from "@/lib/ops";
@@ -291,6 +292,7 @@ function Gate() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { errors, validate, clear } = useFieldErrors();
 
   async function attempt(action: () => Promise<unknown>) {
     setBusy(true);
@@ -306,6 +308,8 @@ function Gate() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
+    if (!validate(event.currentTarget)) return;
     attempt(async () => {
       const signedIn = await login(username, password);
       if (signedIn.role === "passenger") setError("Akun penumpang tidak punya akses ke panel petugas.");
@@ -350,13 +354,21 @@ function Gate() {
               </button>
             </div>
           ) : (
-            <form onSubmit={submit} className="flex flex-col gap-3">
-              <input required minLength={3} maxLength={20} autoComplete="username" aria-label="Username"
-                placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)}
-                className={FIELD} />
-              <PasswordInput required minLength={8} maxLength={72} autoComplete="current-password"
-                aria-label="Password" placeholder="Password" value={password}
-                onChange={(e) => setPassword(e.target.value)} className={FIELD} />
+            <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <input required name="username" minLength={3} maxLength={20} autoComplete="username" aria-label="Username"
+                  aria-invalid={!!errors.username} placeholder="Username" value={username}
+                  onChange={(e) => { setUsername(e.target.value); clear("username"); }}
+                  className={`${FIELD} ${errors.username ? INVALID : ""}`} />
+                <FieldError message={errors.username} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <PasswordInput required name="password" minLength={8} maxLength={72} autoComplete="current-password"
+                  aria-label="Password" aria-invalid={!!errors.password} placeholder="Password" value={password}
+                  onChange={(e) => { setPassword(e.target.value); clear("password"); }}
+                  className={`${FIELD} ${errors.password ? INVALID : ""}`} />
+                <FieldError message={errors.password} />
+              </div>
               <button disabled={busy} className="rounded-lg bg-sky-700 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-300/50 hover:bg-sky-800 disabled:opacity-50">
                 Masuk
               </button>

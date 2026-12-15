@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError, INVALID, useFieldErrors } from "@/components/FormErrors";
 import { FormEvent, useMemo, useState } from "react";
 import { BUTTON, DANGER, FIELD, PRIMARY, TABLE, TABLE_WRAP, TD, TH, type OpsFlight } from "@/lib/ops";
 import DateRange, { type Range } from "@/components/ops/DateRange";
@@ -186,11 +187,13 @@ function DelayForm({ flight, busy, onDelay }: { flight: OpsFlight; busy: boolean
   const confirm = useConfirm();
   const [minutes, setMinutes] = useState(String(flight.delay?.minutes ?? ""));
   const [note, setNote] = useState(flight.delay?.note ?? "");
+  const { errors, validate, clear: clearError } = useFieldErrors();
   const value = Number(minutes);
-  const preview = value >= 15 && value <= 720 ? shift(flight.departs, value) : null;
+  const preview = value >= 15 && value <= 720 && Number.isInteger(value) ? shift(flight.departs, value) : null;
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!validate(event.currentTarget)) return;
     onDelay(flight.flight_id, value, note);
   }
 
@@ -205,7 +208,7 @@ function DelayForm({ flight, busy, onDelay }: { flight: OpsFlight; busy: boolean
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <div>
         <p className="mb-2 text-sm font-semibold">Lama delay</p>
         <div className="flex flex-wrap gap-2">
@@ -213,7 +216,10 @@ function DelayForm({ flight, busy, onDelay }: { flight: OpsFlight; busy: boolean
             <button
               key={p}
               type="button"
-              onClick={() => setMinutes(String(p))}
+              onClick={() => {
+                setMinutes(String(p));
+                clearError("minutes");
+              }}
               className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
                 value === p ? "border-sky-700 bg-sky-700 text-white" : "border-slate-200 hover:border-sky-700 hover:text-sky-700"
               }`}
@@ -223,10 +229,13 @@ function DelayForm({ flight, busy, onDelay }: { flight: OpsFlight; busy: boolean
           ))}
         </div>
         <label className="mt-3 flex items-center gap-2 text-sm">
-          <input required type="number" min={15} max={720} aria-label={`Menit delay ${flight.flight_id}`}
-            placeholder="Menit" value={minutes} onChange={(e) => setMinutes(e.target.value)} className={`${FIELD} w-28`} />
+          <input required name="minutes" type="number" min={15} max={720} data-label="Lama delay"
+            aria-label={`Menit delay ${flight.flight_id}`} aria-invalid={!!errors.minutes} placeholder="Menit"
+            value={minutes} onChange={(e) => { setMinutes(e.target.value); clearError("minutes"); }}
+            className={`${FIELD} w-28 ${errors.minutes ? INVALID : ""}`} />
           <span className="text-slate-500">menit (15–720)</span>
         </label>
+        <FieldError message={errors.minutes} className="mt-1.5" />
       </div>
 
       <label className="flex flex-col gap-2 text-sm">
@@ -247,7 +256,7 @@ function DelayForm({ flight, busy, onDelay }: { flight: OpsFlight; busy: boolean
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button disabled={busy || !preview} className={`${PRIMARY} px-4! py-2!`}>
+        <button disabled={busy} className={`${PRIMARY} px-4! py-2!`}>
           Simpan delay
         </button>
         {flight.delay && (
