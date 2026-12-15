@@ -6,7 +6,6 @@ import { AccountButton } from "@/components/Auth";
 const LINKS = [
   { href: "/", label: "Chat" },
   { href: "/booking", label: "Cek booking" },
-  { href: "/admin", label: "Dashboard petugas" },
 ];
 
 /** Bar navigasi atas yang dipakai semua halaman. `extra` untuk tombol khusus halaman (mis. Chat baru). */

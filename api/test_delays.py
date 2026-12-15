@@ -164,7 +164,7 @@ class DelayTests(unittest.TestCase):
 class DelayHttpTests(unittest.TestCase):
     def test_only_admin_sets_delay(self):
         with tempfile.TemporaryDirectory() as folder:
-            env = {"DB_PATH": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
+            env = {"DB_PATH": os.path.join(folder, "t.db"), "DATABASE_URL": "", "GEMINI_API_KEY": "fake"}
             fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
             with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
                 http.headers["x-fawazfly"] = "1"
@@ -177,8 +177,6 @@ class DelayHttpTests(unittest.TestCase):
                 conn.close()
                 path, body = f"/api/ops/flights/{flight}/delay", {"minutes": 90, "note": "x"}
                 self.assertEqual(http.post(path, json=body).status_code, 401)
-                http.post("/api/auth/demo-viewer")
-                self.assertEqual(http.post(path, json=body).status_code, 403)
                 for name, expected in (("petugas", 403), ("bos", 200)):
                     http.post("/api/auth/login",
                               json={"username": name, "password": "rahasia-uji-123"})

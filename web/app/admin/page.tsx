@@ -1,42 +1,297 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/Auth";
-import SiteNav from "@/components/SiteNav";
 import Accounts from "@/components/ops/Accounts";
 import Audit from "@/components/ops/Audit";
 import Bookings from "@/components/ops/Bookings";
 import Flights from "@/components/ops/Flights";
+import OverviewPage from "@/components/ops/Overview";
 import Verify from "@/components/ops/Verify";
+import {
+  ConfirmProvider,
+  Icon,
+  Skeleton,
+  TableSkeleton,
+  ToastProvider,
+  useSlashToSearch,
+  useToast,
+} from "@/components/ops/ui";
 import { api } from "@/lib/api";
-import { BUTTON, type Overview } from "@/lib/ops";
+import { BUTTON, FIELD, type Overview } from "@/lib/ops";
 
-type Tab = "requests" | "bookings" | "flights" | "verify" | "accounts" | "audit";
+type Tab = "overview" | "requests" | "bookings" | "flights" | "verify" | "accounts" | "audit";
+
+const TITLES: Record<Tab, [string, string]> = {
+  overview: ["Ringkasan", "Kondisi operasional hari ini dan 14 hari ke depan."],
+  requests: ["Pengajuan pembatalan", "Setujui atau tolak pembatalan yang diajukan penumpang."],
+  bookings: ["Semua booking", "Booking yang dibuat lewat aplikasi."],
+  flights: ["Penerbangan", "Okupansi kursi dan status delay per penerbangan."],
+  verify: ["Verifikasi boarding pass", "Periksa keaslian boarding pass di gerbang."],
+  accounts: ["Akun petugas", "Buat dan nonaktifkan akun staf atau admin."],
+  audit: ["Log audit", "Catatan semua perubahan yang dilakukan petugas."],
+};
+
+const REFRESH_MS = 30_000;
 
 export default function Dashboard() {
-  const { user, ready, openLogin, viewDemoDashboard } = useAuth();
+  return (
+    <ToastProvider>
+      <ConfirmProvider>
+        <Panel />
+      </ConfirmProvider>
+    </ToastProvider>
+  );
+}
+
+function Panel() {
+  const { user, ready, logout } = useAuth();
+  const { notify } = useToast();
   const [data, setData] = useState<Overview | null>(null);
-  const [tab, setTab] = useState<Tab>("requests");
+  const [tab, setTab] = useState<Tab>("overview");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [updated, setUpdated] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [collapsed, setCollapsed] = useState(false);
   const role = user?.role;
-  const allowed = role === "viewer" || role === "staff" || role === "admin";
+  const allowed = role === "staff" || role === "admin";
+  const busyRef = useRef(false);
+  useSlashToSearch();
 
   const load = useCallback(() => {
     if (!allowed) return;
+    setLoading(true);
     api<Overview>("/api/ops/overview")
-      .then(setData)
-      .catch((e: Error) => setError(e.message));
+      .then((d) => {
+        setData(d);
+        setError("");
+        setUpdated(Date.now());
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false));
   }, [allowed]);
 
   useEffect(() => {
     setData(null); // jangan tampilkan data akun sebelumnya
     setError("");
-    setTab("requests");
+    setTab("overview");
     load();
   }, [load, user?.username]);
 
-  async function run(action: () => Promise<unknown>) {
+  // Muat ulang otomatis selama tab terlihat dan tidak ada aksi yang berjalan.
+  useEffect(() => {
+    if (!allowed) return;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      if (!document.hidden && !busyRef.current) load();
+    }, REFRESH_MS);
+    const tick = setInterval(() => setNow(Date.now()), 5_000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(tick);
+    };
+  }, [allowed, load]);
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem("ops-sidebar") === "1");
+  }, []);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [tab]);
+
+  const toggleSidebar = () => {
+    localStorage.setItem("ops-sidebar", collapsed ? "0" : "1");
+    setCollapsed(!collapsed);
+  };
+
+  async function run(action: () => Promise<unknown>, done: string) {
+    setBusy(true);
+    busyRef.current = true;
+    try {
+      await action();
+      notify(done);
+      return true;
+    } catch (e) {
+      notify((e as Error).message, "error");
+      return false;
+    } finally {
+      setBusy(false);
+      busyRef.current = false;
+      load();
+    }
+  }
+
+  if (!ready) return <div className="min-h-dvh bg-slate-100" />;
+  if (!allowed) return <Gate />;
+
+  const open = data?.bookings.filter((b) => b.cancel_request?.status === "open").length ?? 0;
+  const tabs: [Tab, string, number?][] = [
+    ["overview", "Ringkasan"],
+    ["requests", "Pembatalan", open],
+    ["bookings", "Booking"],
+    ["flights", "Penerbangan"],
+    ["verify", "Verifikasi"],
+    ...(role === "admin" ? ([["accounts", "Akun"], ["audit", "Audit"]] as [Tab, string][]) : []),
+  ];
+  const decide = (code: string, approve: boolean) =>
+    run(() => api(`/api/ops/requests/${code}`, "POST", { approve }),
+      approve ? `Pembatalan ${code} disetujui.` : `Pembatalan ${code} ditolak.`);
+  const [title, subtitle] = TITLES[tab];
+  const ago = updated ? Math.max(0, Math.round((now - updated) / 1000)) : null;
+  const needsData = tab === "overview" || tab === "requests" || tab === "bookings" || tab === "flights";
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-slate-100 md:flex-row">
+      <aside
+        className={`flex shrink-0 flex-col bg-navy text-slate-300 transition-[width] duration-200 md:sticky md:top-0 md:h-dvh ${
+          collapsed ? "md:w-[76px]" : "md:w-64"
+        }`}
+      >
+        <div className={`flex items-center gap-2 py-5 ${collapsed ? "px-5 md:flex-col md:px-0" : "px-5"}`}>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-pink-500 text-white">
+            ✈
+          </span>
+          <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
+            <p className="font-bold leading-tight text-white">Fawaz Fly</p>
+            <p className="text-xs text-slate-400">Panel petugas</p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? "Lebarkan menu" : "Ciutkan menu"}
+            title={collapsed ? "Lebarkan menu" : "Ciutkan menu"}
+            aria-expanded={!collapsed}
+            className="hidden rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white md:block"
+          >
+            <Icon name="sidebar" className="h-[18px] w-[18px]" />
+          </button>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
+          <p className={`hidden px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${collapsed ? "" : "md:block"}`}>
+            Menu
+          </p>
+          {tabs.map(([id, label, count]) => (
+            <button
+              key={id}
+              type="button"
+              title={collapsed ? label : undefined}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => setTab(id)}
+              className={
+                "relative flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition " +
+                (tab === id ? "bg-sky-700 text-white shadow-lg shadow-black/20" : "hover:bg-white/10 hover:text-white")
+              }
+            >
+              <Icon name={id === "overview" ? "home" : id} />
+              <span className={`flex-1 text-left ${collapsed ? "md:sr-only" : ""}`}>{label}</span>
+              {!!count && (
+                <span className={`rounded-full bg-amber-400 px-2 text-xs font-bold text-navy ${
+                  collapsed ? "md:absolute md:-right-1 md:-top-1 md:px-1.5" : ""}`}>
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="hidden border-t border-white/10 p-3 md:block">
+          <div className={`flex items-center gap-3 rounded-xl p-2 ${collapsed ? "justify-center" : ""}`}>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-600 to-indigo-400 text-xs font-bold uppercase text-white">
+              {user!.username.slice(0, 2)}
+            </span>
+            <div className={`min-w-0 ${collapsed ? "hidden" : ""}`}>
+              <p className="truncate text-sm font-semibold text-white">{user!.username}</p>
+              <p className="text-xs capitalize text-slate-400">{role}</p>
+            </div>
+          </div>
+          <button type="button" onClick={() => logout()} title="Keluar"
+            className={`mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-white/10 hover:text-white ${collapsed ? "justify-center" : ""}`}>
+            <Icon name="logout" />
+            <span className={collapsed ? "sr-only" : ""}>Keluar</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-6 py-4 backdrop-blur">
+          <div>
+            <h1 className="text-xl font-bold">{title}</h1>
+            <p className="text-sm text-slate-500">{subtitle}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {needsData && (
+              <span className="hidden items-center gap-2 text-xs text-slate-500 sm:flex" aria-live="polite">
+                <span className={`h-2 w-2 rounded-full ${error ? "bg-red-500" : "animate-pulse bg-emerald-500"}`} />
+                {error ? "Gagal memuat" : ago === null ? "Memuat…" : ago < 5 ? "Baru saja diperbarui" : `Diperbarui ${ago} dtk lalu`}
+              </span>
+            )}
+            <button type="button" onClick={load} disabled={loading} className={`${BUTTON} flex items-center gap-2`}>
+              <Icon name="refresh" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              Muat ulang
+            </button>
+            <button type="button" onClick={() => logout()} className={`${BUTTON} md:hidden`}>
+              Keluar
+            </button>
+          </div>
+        </header>
+
+        <main key={tab} className="animate-fade-in flex flex-col gap-6 p-6">
+          {error && needsData && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          {needsData && !data && !error && (tab === "overview" ? <OverviewSkeleton /> : <TableSkeleton />)}
+          {data && tab === "overview" && <OverviewPage data={data} onGo={setTab} />}
+          {data && (tab === "requests" || tab === "bookings") && (
+            <Bookings bookings={data.bookings} requestsOnly={tab === "requests"} busy={busy} onDecide={decide} />
+          )}
+          {data && tab === "flights" && (
+            <Flights
+              flights={data.flights}
+              canManage={role === "admin"}
+              busy={busy}
+              onDelay={(id, minutes, note) =>
+                run(() => api(`/api/ops/flights/${id}/delay`, "POST", { minutes, note }),
+                  minutes ? `Delay ${id.split("-")[0]} disimpan.` : `Delay ${id.split("-")[0]} dihapus.`)
+              }
+            />
+          )}
+          {tab === "verify" && <Verify />}
+          {tab === "accounts" && role === "admin" && <Accounts me={user!.username} />}
+          {tab === "audit" && role === "admin" && <Audit />}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-label="Memuat">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-32 rounded-2xl" />
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Skeleton className="h-80 rounded-2xl xl:col-span-2" />
+        <Skeleton className="h-80 rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
+/** Layar masuk khusus petugas, terpisah dari dialog masuk penumpang. */
+function Gate() {
+  const { user, login, logout } = useAuth();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function attempt(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
     try {
@@ -45,92 +300,77 @@ export default function Dashboard() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
-      load();
     }
   }
 
-  const requests = data?.bookings.filter((b) => b.cancel_request?.status === "open") ?? [];
-  const tabs: [Tab, string][] = [
-    ["requests", `Pembatalan (${requests.length})`],
-    ["bookings", "Booking"],
-    ["flights", "Penerbangan"],
-    ...(role === "staff" || role === "admin" ? ([["verify", "Verifikasi"]] as [Tab, string][]) : []),
-    ...(role === "admin" ? ([["accounts", "Akun"], ["audit", "Audit"]] as [Tab, string][]) : []),
-  ];
-  const decide = (code: string, approve: boolean) =>
-    run(() => api(`/api/ops/requests/${code}`, "POST", { approve }));
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    attempt(async () => {
+      const signedIn = await login(username, password);
+      if (signedIn.role === "passenger") setError("Akun penumpang tidak punya akses ke panel petugas.");
+    });
+  }
 
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-4 px-4 pb-8">
-      <SiteNav current="/admin" />
-      <h1 className="text-4xl font-extrabold tracking-tight">Dashboard petugas</h1>
-
-      {ready && !allowed && (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm">
-            {user ? "Akun penumpang tidak punya akses ke dashboard." : "Khusus petugas."}
-          </p>
-          <button type="button" disabled={busy} onClick={() => run(viewDemoDashboard)} className={BUTTON}>
-            Lihat dashboard demo (hanya baca)
-          </button>
-          {!user && (
-            <button type="button" onClick={openLogin} className={BUTTON}>
-              Masuk sebagai petugas
-            </button>
-          )}
+    <div className="grid min-h-dvh md:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-navy p-10 text-white md:flex">
+        <div className="flex items-center gap-2">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-pink-500">
+            ✈
+          </span>
+          <span className="font-bold">Fawaz Fly</span>
         </div>
-      )}
-      {role === "viewer" && (
-        <p className="text-sm text-amber-600">Mode demo hanya baca: nama dan kode disamarkan.</p>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+        <div>
+          <h1 className="text-5xl font-extrabold leading-tight">
+            Panel
+            <br />
+            petugas
+          </h1>
+          <p className="mt-4 max-w-sm text-slate-300">
+            Kelola pembatalan, delay penerbangan, verifikasi boarding pass, dan akun petugas.
+          </p>
+        </div>
+        <p className="text-xs text-slate-400">Demo portofolio: maskapai dan data fiktif.</p>
+      </section>
 
-      {allowed && (
-        <>
-          <nav className="flex flex-wrap gap-2">
-            {tabs.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={tab === id}
-                onClick={() => setTab(id)}
-                className={`${BUTTON} ${tab === id ? "border-sky-700! bg-sky-700! text-white" : ""}`}
-              >
-                {label}
+      <section className="flex items-center justify-center bg-slate-100 p-6">
+        <div className="flex w-full max-w-sm flex-col gap-4 rounded-2xl bg-white p-6 shadow-xl shadow-indigo-200/50">
+          <div>
+            <h2 className="text-xl font-bold">Masuk</h2>
+            <p className="text-sm text-slate-500">Khusus akun staf dan admin.</p>
+          </div>
+          {user?.role === "passenger" ? (
+            <div className="flex flex-col gap-2 text-sm">
+              <p>
+                Anda masuk sebagai penumpang <b>{user.username}</b>. Keluar dulu untuk memakai akun petugas.
+              </p>
+              <button type="button" onClick={() => logout()} className={`${BUTTON} self-start`}>
+                Keluar
               </button>
-            ))}
-            <button type="button" onClick={load} className={BUTTON}>
-              Muat ulang
-            </button>
-          </nav>
-          {!data && !error && <p className="text-sm">Memuat…</p>}
-          {data && (tab === "requests" || tab === "bookings") && (
-            <Bookings
-              bookings={tab === "requests" ? requests : data.bookings}
-              canDecide={!data.readonly}
-              busy={busy}
-              onDecide={decide}
-            />
+            </div>
+          ) : (
+            <form onSubmit={submit} className="flex flex-col gap-3">
+              <input required minLength={3} maxLength={20} autoComplete="username" aria-label="Username"
+                placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)}
+                className={FIELD} />
+              <input required type="password" minLength={8} maxLength={72} autoComplete="current-password"
+                aria-label="Password" placeholder="Password" value={password}
+                onChange={(e) => setPassword(e.target.value)} className={FIELD} />
+              <button disabled={busy} className="rounded-lg bg-sky-700 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-300/50 hover:bg-sky-800 disabled:opacity-50">
+                Masuk
+              </button>
+            </form>
           )}
-          {data && tab === "flights" && (
-            <Flights
-              flights={data.flights}
-              canManage={role === "admin"}
-              busy={busy}
-              onDelay={(id, minutes, note) =>
-                run(() => api(`/api/ops/flights/${id}/delay`, "POST", { minutes, note }))
-              }
-            />
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
           )}
-          {tab === "verify" && (role === "staff" || role === "admin") && <Verify />}
-          {tab === "accounts" && role === "admin" && <Accounts me={user!.username} />}
-          {tab === "audit" && role === "admin" && <Audit />}
-        </>
-      )}
-    </main>
+          <p className="text-xs text-slate-500">
+            Akun petugas dibuat oleh admin. Penumpang masuk lewat halaman utama.
+          </p>
+        </div>
+      </section>
+    </div>
   );
 }

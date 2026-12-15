@@ -1,11 +1,10 @@
 "use client";
 
+import Select from "@/components/Select";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { MEALS, mealName, rupiah, type Booking } from "@/lib/types";
 
-const FIELD =
-  "rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-sm";
 const BUTTON = "rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium disabled:opacity-50";
 const PRIMARY = "rounded-full bg-emerald-700 px-3 py-1.5 text-sm text-white disabled:opacity-50";
 
@@ -93,28 +92,16 @@ export function ExtrasForm({ booking, busy, act }: { booking: Booking; busy: boo
 
   return (
     <form onSubmit={propose} className="flex flex-wrap items-center gap-2 text-sm">
-      <select aria-label="Penumpang" value={current} onChange={(e) => setSeat(e.target.value)} className={FIELD}>
-        {booking.seats.map((s) => (
-          <option key={s} value={s}>
-            {s} {booking.passengers[s]}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Bagasi tambahan" value={kg} onChange={(e) => setKg(e.target.value)} className={FIELD}>
-        {[0, 5, 10, 15, 20].map((n) => (
-          <option key={n} value={n}>
-            {n ? `+${n} kg (${rupiah(n * 40000)})` : "Tanpa bagasi"}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Makanan" value={meal} onChange={(e) => setMeal(e.target.value)} className={FIELD}>
-        <option value="">Tanpa makanan</option>
-        {Object.entries(MEALS).map(([id, label]) => (
-          <option key={id} value={id}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <Select label="Penumpang" value={current} onChange={setSeat}
+        options={booking.seats.map((s) => ({ value: s, label: `${s} ${booking.passengers[s] ?? ""}`.trim() }))} />
+      <Select label="Bagasi tambahan" value={kg} onChange={setKg}
+        options={[0, 5, 10, 15, 20].map((n) => ({
+          value: String(n),
+          label: n ? `+${n} kg` : "Tanpa bagasi",
+          hint: n ? rupiah(n * 40000) : undefined,
+        }))} />
+      <Select label="Makanan" value={meal} onChange={setMeal}
+        options={[{ value: "", label: "Tanpa makanan" }, ...Object.entries(MEALS).map(([id, label]) => ({ value: id, label }))]} />
       <button disabled={busy || (kg === "0" && !meal)} className={BUTTON}>
         Cek harga
       </button>

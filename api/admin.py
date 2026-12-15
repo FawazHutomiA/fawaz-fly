@@ -5,10 +5,16 @@ python admin.py setujui KODE    batalkan booking dan lepaskan kursinya
 python admin.py tolak KODE
 python admin.py verifikasi "FAWAZFLY|KODE|KURSI|TOKEN"     isi teks hasil pindai QR
 
-Database mengikuti FLY_DATABASE_URL (Neon) atau DB_PATH/fawazfly.db.
+Database mengikuti DATABASE_URL (dari api/.env atau terminal), atau DB_PATH/fawazfly.db.
 """
 
 import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Baca api/.env (mis. DATABASE_URL produksi). Variabel yang sudah diset di terminal tetap menang.
+load_dotenv(Path(__file__).with_name(".env"))
 
 from aftersales import open_requests
 from checkin import verify_pass

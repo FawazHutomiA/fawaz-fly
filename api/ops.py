@@ -1,7 +1,6 @@
 """Pekerjaan petugas: ringkasan, pembatalan, verifikasi boarding pass, akun, dan log audit.
 
 Hak akses diperiksa pemanggil (main.py). Setiap perubahan dicatat di audit_log.
-Peran hanya-baca (viewer) menerima data yang disamarkan.
 """
 
 import json
@@ -39,15 +38,7 @@ def record(conn, actor: str, action: str, target: str, detail: str = "",
         )
 
 
-def mask(value: str) -> str:
-    return " ".join(word[0] + "***" for word in value.split())
-
-
-def mask_code(code: str) -> str:
-    return code[:2] + "****"
-
-
-def overview(conn, readonly: bool, now: datetime | None = None) -> dict:
+def overview(conn, now: datetime | None = None) -> dict:
     Bookings(conn, "", now).release_expired()
     today = local_now("CGK", now).date()
     flights = [
@@ -81,20 +72,16 @@ def overview(conn, readonly: bool, now: datetime | None = None) -> dict:
     for code, flight_id, seat_list, status, total, owner, request, reason, passes in rows:
         names = [n for (n,) in conn.execute(
             "SELECT name FROM passengers WHERE booking_code = ? ORDER BY seat", (code,))]
-        if readonly:
-            names = [mask(n) for n in names]
-            owner = mask(owner) if owner else None
-            reason = "(disembunyikan)" if reason else None
         bookings.append(
             {
-                "code": mask_code(code) if readonly else code,
+                "code": code,
                 "flight_id": flight_id, "seats": json.loads(seat_list), "status": status,
                 "total": total, "owner": owner, "passengers": names,
                 "checked_in": passes > 0,
                 "cancel_request": {"status": request, "reason": reason} if request else None,
             }
         )
-    return {"flights": flights, "bookings": bookings, "readonly": readonly}
+    return {"flights": flights, "bookings": bookings}
 
 
 def decide_cancellation(conn, actor: str, code: str, approve: bool,
@@ -124,23 +111,21 @@ def check_boarding_pass(conn, actor: str, content: str, now: datetime | None = N
 
 
 def list_users(conn) -> dict:
-    """Akun demo hanya dihitung, tidak didaftar satu per satu."""
-    users, demo = [], 0
-    for username, role, disabled in conn.execute(
-        "SELECT username, role, disabled FROM users ORDER BY role, username"
-    ):
-        if username.startswith(auth.DEMO_PREFIX):
-            demo += 1
-        else:
-            users.append({"username": username, "role": role, "disabled": bool(disabled)})
-    return {"users": users, "demo_accounts": demo}
+    """Akun petugas didaftar satu per satu; akun penumpang (email pribadi) hanya dihitung."""
+    users = [
+        {"username": username, "role": role, "disabled": bool(disabled)}
+        for username, role, disabled in conn.execute(
+            "SELECT username, role, disabled FROM users WHERE role IN ('staff', 'admin') "
+            "ORDER BY role, username"
+        )
+    ]
+    passengers = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'passenger'").fetchone()[0]
+    return {"users": users, "passengers": passengers}
 
 
 def create_staff(conn, actor: str, username: str, password: str, role: str) -> dict:
     if role not in ("staff", "admin"):
         raise OpsError(400, "Peran harus staff atau admin")
-    if str(username).strip().lower().startswith(auth.DEMO_PREFIX):
-        raise OpsError(400, "Awalan demo- dipakai untuk akun demo")
     user = auth.create_user(conn, username, password, role)
     record(conn, actor, "buat akun", user["username"], role)
     return {"username": user["username"], "role": user["role"]}

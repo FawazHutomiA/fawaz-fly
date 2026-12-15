@@ -1,6 +1,7 @@
 """Akun, password, sesi login, peran, dan hak akses. Tidak bergantung pada FastAPI.
 
-Tidak ada email atau data pribadi: cukup username dan password.
+Penumpang mendaftar dengan email dan password, lalu memverifikasi email lewat link sebelum bisa
+masuk. Petugas (staff dan admin) memakai username dan dibuat oleh admin, tanpa verifikasi email.
 """
 
 import hashlib
@@ -15,11 +16,14 @@ ROLES = ("passenger", "staff", "admin")
 PERMISSIONS = {
     "guest": {"browse"},
     "passenger": {"browse", "book"},
-    "viewer": {"browse", "view_ops"},  # akun demo dashboard, hanya baca
     "staff": {"browse", "view_ops", "handle_requests"},
     "admin": {"browse", "view_ops", "handle_requests", "manage"},
 }
 USERNAME = re.compile(r"[a-z0-9_-]{3,20}")
+EMAIL = re.compile(r"[a-z0-9._%+-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}")
+MAX_EMAIL = 254
+VERIFY_HOURS = 24
+MAX_VERIFY_MAILS_PER_HOUR = 3  # kirim ulang email verifikasi per akun
 MIN_PASSWORD, MAX_PASSWORD = 8, 72
 SESSION_DAYS = 7
 # Batas gagal login per 15 menit. Tidak ada batas global: dulu 100 kegagalan dari siapa pun
@@ -29,8 +33,6 @@ MAX_FAILURES_PER_IP = 30  # satu IP ke banyak username (password spraying)
 MAX_FAILURES_PER_USER = 30  # satu username dari banyak IP (brute force terdistribusi)
 FAILURE_WINDOW = timedelta(minutes=15)
 MAX_REGISTRATIONS_PER_DAY = 100
-MAX_DEMO_PER_DAY = 100
-DEMO_PREFIX = "demo-"
 SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
 
 
@@ -96,10 +98,20 @@ def _record(conn, kind: str, key: str, now: datetime) -> None:
         conn.execute("INSERT INTO auth_events VALUES (?, ?, ?)", (kind, key, _stamp(now)))
 
 
-def create_user(conn, username: str, password: str, role: str, now: datetime | None = None) -> dict:
-    """Dipakai skrip admin dan pendaftaran. Validasi peran dilakukan di sini."""
+def normalize_email(email: str) -> str:
+    email = str(email).strip().lower()
+    if len(email) > MAX_EMAIL or not EMAIL.fullmatch(email):
+        raise AuthError(400, "Alamat email tidak valid")
+    return email
+
+
+def create_user(
+    conn, username: str, password: str, role: str, now: datetime | None = None,
+    *, verified: bool = True,
+) -> dict:
+    """Akun petugas (username) dari skrip admin dan dashboard. Penumpang lewat register()."""
     username = str(username).strip().lower()
-    if not USERNAME.fullmatch(username):
+    if not USERNAME.fullmatch(username) and not (role == "passenger" and EMAIL.fullmatch(username)):
         raise AuthError(400, "Username 3-20 karakter: huruf kecil, angka, - atau _")
     _check_password(password)
     if role not in ROLES:
@@ -108,50 +120,69 @@ def create_user(conn, username: str, password: str, role: str, now: datetime | N
     try:
         with conn:
             conn.execute(
-                "INSERT INTO users (id, username, password, role, created, disabled) "
-                "VALUES (?, ?, ?, ?, ?, 0)",
-                (user_id, username, hash_password(password), role, _stamp(_now(now))),
+                "INSERT INTO users (id, username, password, role, created, disabled, verified) "
+                "VALUES (?, ?, ?, ?, ?, 0, ?)",
+                (user_id, username, hash_password(password), role, _stamp(_now(now)), int(verified)),
             )
     except CONFLICT_ERRORS as e:
-        raise AuthError(409, "Username sudah dipakai") from e
+        raise AuthError(409, "Email sudah terdaftar" if "@" in username else "Username sudah dipakai") from e
     return {"id": user_id, "username": username, "role": role}
 
 
-def register(conn, username: str, password: str, now: datetime | None = None) -> dict:
-    """Pendaftaran publik: selalu penumpang."""
+def register(conn, email: str, password: str, now: datetime | None = None) -> tuple[dict, str]:
+    """Pendaftaran publik: selalu penumpang, belum terverifikasi. Kembalikan akun dan token
+    verifikasi yang dikirim lewat email (database hanya menyimpan hash-nya)."""
     now = _now(now)
-    if str(username).strip().lower().startswith(DEMO_PREFIX):
-        raise AuthError(400, "Awalan demo- dipakai untuk akun demo")
+    email = normalize_email(email)
     if _count(conn, "register", now - timedelta(days=1)) >= MAX_REGISTRATIONS_PER_DAY:
         raise AuthError(429, "Pendaftaran hari ini sudah penuh. Coba lagi besok.")
-    user = create_user(conn, username, password, "passenger", now)
-    _record(conn, "register", user["username"], now)
-    return user
+    user = create_user(conn, email, password, "passenger", now, verified=False)
+    _record(conn, "register", email, now)
+    return user, _verification_token(conn, user["id"], now)
 
 
-def demo_account(conn, now: datetime | None = None) -> dict:
-    """Akun penumpang sekali klik untuk pengunjung demo. Passwordnya acak dan tidak diberikan."""
-    now = _now(now)
-    if _count(conn, "demo", now - timedelta(days=1)) >= MAX_DEMO_PER_DAY:
-        raise AuthError(429, "Kuota akun demo hari ini habis. Silakan daftar.")
-    name = DEMO_PREFIX + secrets.token_hex(4)
-    user = create_user(conn, name, secrets.token_urlsafe(24), "passenger", now)
-    _record(conn, "demo", name, now)
-    return user
-
-
-def demo_viewer(conn, now: datetime | None = None) -> dict:
-    """Akun dashboard hanya-baca. Peran dasarnya penumpang, jadi jika tanda hanya-baca hilang
-    akun ini tidak pernah naik menjadi petugas."""
-    user = demo_account(conn, now)
+def _verification_token(conn, user_id: str, now: datetime) -> str:
+    token = secrets.token_urlsafe(32)
     with conn:
-        conn.execute("INSERT INTO readonly_users (user_id) VALUES (?)", (user["id"],))
-    return {**user, "role": "viewer"}
+        conn.execute("DELETE FROM email_tokens WHERE expires <= ?", (_stamp(now),))
+        conn.execute(
+            "INSERT INTO email_tokens (token, user_id, expires) VALUES (?, ?, ?)",
+            (_token_hash(token), user_id, _stamp(now + timedelta(hours=VERIFY_HOURS))),
+        )
+    _record(conn, "verify_mail", user_id, now)
+    return token
 
 
-def _effective_role(conn, user_id: str, role: str) -> str:
-    readonly = conn.execute("SELECT 1 FROM readonly_users WHERE user_id = ?", (user_id,)).fetchone()
-    return "viewer" if readonly else role
+def verify_email(conn, token: str, now: datetime | None = None) -> dict:
+    """Tandai email terverifikasi. Token sekali pakai dan berlaku VERIFY_HOURS jam."""
+    now = _now(now)
+    row = None
+    if token and len(token) <= 100:
+        row = conn.execute(
+            "SELECT u.id, u.username, u.role FROM email_tokens t JOIN users u ON u.id = t.user_id "
+            "WHERE t.token = ? AND t.expires > ? AND u.disabled = 0",
+            (_token_hash(token), _stamp(now)),
+        ).fetchone()
+    if not row:
+        raise AuthError(400, "Link verifikasi tidak berlaku atau sudah kedaluwarsa")
+    with conn:
+        conn.execute("UPDATE users SET verified = 1 WHERE id = ?", (row[0],))
+        conn.execute("DELETE FROM email_tokens WHERE user_id = ?", (row[0],))
+    return {"id": row[0], "username": row[1], "role": row[2]}
+
+
+def resend_verification(
+    conn, email: str, password: str, now: datetime | None = None, *, ip: str = "unknown"
+) -> tuple[dict, str]:
+    """Kirim ulang link verifikasi. Butuh password yang benar agar tidak bisa dipakai
+    untuk membanjiri kotak masuk orang lain."""
+    now = _now(now)
+    user = _check_credentials(conn, email, password, now, ip)
+    if user["verified"]:
+        raise AuthError(400, "Email sudah terverifikasi. Silakan masuk.")
+    if _count(conn, "verify_mail", now - timedelta(hours=1), user["id"]) >= MAX_VERIFY_MAILS_PER_HOUR:
+        raise AuthError(429, "Terlalu sering. Coba kirim ulang dalam satu jam.")
+    return user, _verification_token(conn, user["id"], now)
 
 
 def _failure_keys(username: str, ip: str) -> dict[str, tuple[str, int]]:
@@ -163,27 +194,35 @@ def _failure_keys(username: str, ip: str) -> dict[str, tuple[str, int]]:
     }
 
 
-def authenticate(
-    conn, username: str, password: str, now: datetime | None = None, *, ip: str = "unknown"
-) -> dict:
-    """ip berasal dari server (lihat client_ip di main.py), bukan dari isi permintaan."""
-    now = _now(now)
-    username = str(username).strip().lower()[:40]
+def _check_credentials(conn, username: str, password: str, now: datetime, ip: str) -> dict:
+    """Cek username atau email dan password, dengan batas gagal login."""
+    username = str(username).strip().lower()[:MAX_EMAIL]
     ip = str(ip)[:64] or "unknown"
     keys = _failure_keys(username, ip)
     window = now - FAILURE_WINDOW
     if any(_count(conn, kind, window, key) >= limit for kind, (key, limit) in keys.items()):
         raise AuthError(429, "Terlalu banyak percobaan. Coba lagi dalam 15 menit.")
     row = conn.execute(
-        "SELECT id, password, role, disabled FROM users WHERE username = ?", (username,)
+        "SELECT id, password, role, disabled, verified FROM users WHERE username = ?", (username,)
     ).fetchone()
     valid = password_matches(str(password)[:MAX_PASSWORD], row[1] if row else _DUMMY_HASH)
     if not row or not valid or row[3] or len(str(password)) > MAX_PASSWORD:
         with conn:
             for kind, (key, _) in keys.items():
                 conn.execute("INSERT INTO auth_events VALUES (?, ?, ?)", (kind, key, _stamp(now)))
-        raise AuthError(401, "Username atau password salah")
-    return {"id": row[0], "username": username, "role": _effective_role(conn, row[0], row[2])}
+        raise AuthError(401, "Email/username atau password salah")
+    return {"id": row[0], "username": username, "role": row[2], "verified": bool(row[4])}
+
+
+def authenticate(
+    conn, username: str, password: str, now: datetime | None = None, *, ip: str = "unknown"
+) -> dict:
+    """ip berasal dari server (lihat client_ip di main.py), bukan dari isi permintaan."""
+    user = _check_credentials(conn, username, password, _now(now), ip)
+    if not user["verified"]:
+        # Hanya terlihat oleh yang tahu password, jadi tidak membocorkan akun orang lain.
+        raise AuthError(403, "Email belum diverifikasi. Buka link di email Anda atau kirim ulang.")
+    return {"id": user["id"], "username": user["username"], "role": user["role"]}
 
 
 def _token_hash(token: str) -> str:
@@ -208,12 +247,12 @@ def user_for(conn, token: str | None, now: datetime | None = None) -> dict | Non
         return None
     row = conn.execute(
         "SELECT u.id, u.username, u.role FROM auth_sessions s JOIN users u ON u.id = s.user_id "
-        "WHERE s.token = ? AND s.expires > ? AND u.disabled = 0",
+        "WHERE s.token = ? AND s.expires > ? AND u.disabled = 0 AND u.verified = 1",
         (_token_hash(token), _stamp(_now(now))),
     ).fetchone()
     if not row:
         return None
-    return {"id": row[0], "username": row[1], "role": _effective_role(conn, row[0], row[2])}
+    return {"id": row[0], "username": row[1], "role": row[2]}
 
 
 def end_session(conn, token: str | None) -> None:

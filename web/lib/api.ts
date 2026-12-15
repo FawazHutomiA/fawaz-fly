@@ -1,4 +1,11 @@
-/** Panggil API; melempar Error dengan pesan dari server jika gagal. */
+/** Error dari API, dengan kode status HTTP (0 jika server tidak bisa dihubungi). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** Panggil API; melempar ApiError dengan pesan dari server jika gagal. */
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -8,7 +15,8 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
-    throw new Error(typeof data?.detail === "string" ? data.detail : "Server tidak bisa dihubungi.");
+    const message = typeof data?.detail === "string" ? data.detail : "Server tidak bisa dihubungi.";
+    throw new ApiError(message, data ? response.status : 0);
   }
   return data as T;
 }

@@ -6,11 +6,17 @@ python users.py sandi USERNAME             ganti password
 python users.py nonaktifkan USERNAME
 python users.py aktifkan USERNAME
 
-Database mengikuti FLY_DATABASE_URL (Neon) atau DB_PATH/fawazfly.db.
+Database mengikuti DATABASE_URL (dari api/.env atau terminal), atau DB_PATH/fawazfly.db.
 """
 
 import sys
+from pathlib import Path
 from getpass import getpass
+
+from dotenv import load_dotenv
+
+# Baca api/.env (mis. DATABASE_URL produksi). Variabel yang sudah diset di terminal tetap menang.
+load_dotenv(Path(__file__).with_name(".env"))
 
 import auth
 from db import connect, database_url

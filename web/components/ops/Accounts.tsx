@@ -2,83 +2,138 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { BUTTON, CARD, FIELD, type Account } from "@/lib/ops";
+import { badge, BUTTON, CARD, DANGER, FIELD, PRIMARY, TABLE, TABLE_WRAP, TD, TH, type Account } from "@/lib/ops";
+import Select from "@/components/Select";
+import { Icon, TableSkeleton, useConfirm, useToast } from "@/components/ops/ui";
 
-type List = { users: Account[]; demo_accounts: number };
+type List = { users: Account[]; passengers: number };
 
 export default function Accounts({ me }: { me: string }) {
   const [list, setList] = useState<List | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("staff");
-  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { notify } = useToast();
+  const confirm = useConfirm();
 
   const load = useCallback(() => {
     api<List>("/api/ops/users")
       .then(setList)
-      .catch((e: Error) => setMessage(e.message));
-  }, []);
+      .catch((e: Error) => notify(e.message, "error"));
+  }, [notify]);
   useEffect(load, [load]);
 
   async function act(path: string, body: unknown, done: string) {
-    setMessage("");
+    setBusy(true);
     try {
       await api(path, "POST", body);
-      setMessage(done);
+      notify(done);
       return true;
     } catch (e) {
-      setMessage((e as Error).message);
+      notify((e as Error).message, "error");
       return false;
     } finally {
+      setBusy(false);
       load();
     }
   }
 
+  async function toggle(u: Account) {
+    if (!u.disabled) {
+      const ok = await confirm({
+        title: `Nonaktifkan ${u.username}?`,
+        body: "Akun ini langsung keluar dari semua perangkat dan tidak bisa masuk sampai diaktifkan lagi.",
+        confirm: "Nonaktifkan",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    act(`/api/ops/users/${u.username}/disabled`, { disabled: !u.disabled },
+      u.disabled ? `${u.username} diaktifkan.` : `${u.username} dinonaktifkan.`);
+  }
+
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (await act("/api/ops/users", { username, password, role }, "Akun dibuat.")) {
+    if (await act("/api/ops/users", { username, password, role }, `Akun ${username} dibuat.`)) {
       setUsername("");
       setPassword("");
     }
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <form onSubmit={create} className={`${CARD} flex flex-wrap items-center gap-2`}>
-        <input required minLength={3} maxLength={20} autoComplete="off" aria-label="Username baru"
-          placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} className={FIELD} />
-        <input required type="password" minLength={8} maxLength={72} autoComplete="new-password"
-          aria-label="Password baru" placeholder="Password" value={password}
-          onChange={(e) => setPassword(e.target.value)} className={FIELD} />
-        <select aria-label="Peran" value={role} onChange={(e) => setRole(e.target.value)} className={FIELD}>
-          <option value="staff">Staf</option>
-          <option value="admin">Admin</option>
-        </select>
-        <button className={BUTTON}>Buat akun petugas</button>
+    <div className="flex flex-col gap-4">
+      <form onSubmit={create} className={`${CARD} flex flex-col gap-3`}>
+        <div>
+          <h2 className="font-bold">Tambah akun petugas</h2>
+          <p className="text-xs text-slate-500">Staf bisa memutuskan pembatalan dan verifikasi boarding pass. Admin juga bisa mengatur delay dan akun.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input required minLength={3} maxLength={20} autoComplete="off" aria-label="Username baru"
+            placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} className={FIELD} />
+          <input required type="password" minLength={8} maxLength={72} autoComplete="new-password"
+            aria-label="Password baru" placeholder="Password" value={password}
+            onChange={(e) => setPassword(e.target.value)} className={FIELD} />
+          <Select label="Peran" value={role} onChange={setRole} className="w-40" options={[
+            { value: "staff", label: "Staf", hint: "Pembatalan dan verifikasi" },
+            { value: "admin", label: "Admin", hint: "Semua akses, termasuk akun" },
+          ]} />
+          <button disabled={busy} className={`${PRIMARY} py-2!`}>Buat akun</button>
+        </div>
       </form>
-      <p role="status" className="text-sm">{message}</p>
-      <ul className="flex flex-col gap-2">
-        {list?.users.map((u) => (
-          <li key={u.username} className={`${CARD} flex items-center justify-between gap-2`}>
-            <span className="text-sm">
-              <b>{u.username}</b> · {u.role}
-              {u.disabled ? " · nonaktif" : ""}
-            </span>
-            {u.username !== me && (
-              <button
-                type="button"
-                className={BUTTON}
-                onClick={() =>
-                  act(`/api/ops/users/${u.username}/disabled`, { disabled: !u.disabled }, "Disimpan.")
-                }
-              >
-                {u.disabled ? "Aktifkan" : "Nonaktifkan"}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {list && <p className="text-sm text-slate-500">Akun demo: {list.demo_accounts}</p>}
+
+      {!list ? <TableSkeleton rows={3} /> : (
+      <div className={TABLE_WRAP}>
+        <table className={TABLE}>
+          <thead>
+            <tr>
+              <th className={TH}>Username</th>
+              <th className={TH}>Peran</th>
+              <th className={TH}>Status</th>
+              <th className={TH}><span className="sr-only">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.users.map((u) => (
+              <tr key={u.username} className="transition-colors hover:bg-indigo-50/40">
+                <td className={TD}>
+                  <span className="flex items-center gap-3">
+                    <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-bold uppercase ${
+                      u.disabled ? "bg-slate-100 text-slate-400" : "bg-gradient-to-br from-sky-600 to-navy text-white"}`}>
+                      {u.username.slice(0, 2)}
+                    </span>
+                    <span className="font-semibold">
+                      {u.username}
+                      {u.username === me && <span className="ml-2 text-xs font-normal text-slate-500">(Anda)</span>}
+                    </span>
+                  </span>
+                </td>
+                <td className={TD}>
+                  <span className={badge(u.role)}>{u.role}</span>
+                </td>
+                <td className={TD}>
+                  <span className={`inline-flex items-center gap-1.5 ${u.disabled ? "text-slate-500" : "text-emerald-700"}`}>
+                    <span className={`h-2 w-2 rounded-full ${u.disabled ? "bg-slate-300" : "bg-emerald-500"}`} />
+                    {u.disabled ? "Nonaktif" : "Aktif"}
+                  </span>
+                </td>
+                <td className={`${TD} text-right`}>
+                  {u.username !== me && (
+                    <button type="button" disabled={busy} className={u.disabled ? BUTTON : DANGER} onClick={() => toggle(u)}>
+                      {u.disabled ? "Aktifkan" : "Nonaktifkan"}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="flex items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+          <Icon name="accounts" className="h-4 w-4" />
+          {list.passengers} akun penumpang terdaftar (mendaftar sendiri dengan email)
+        </p>
+      </div>
+      )}
     </div>
   );
 }

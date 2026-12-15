@@ -1,5 +1,6 @@
 "use client";
 
+import Select from "@/components/Select";
 import { FormEvent, useState } from "react";
 import { CheckIn, ExtrasForm, ExtrasSummary } from "@/components/CheckInExtras";
 import Reschedule from "@/components/Reschedule";
@@ -114,13 +115,8 @@ export default function ManageBooking({ booking, onChange }: { booking: Booking;
               <form onSubmit={propose} className="flex flex-wrap items-center gap-2 text-sm">
                 <label className="flex items-center gap-1">
                   Ganti
-                  <select value={current} onChange={(e) => setOldSeat(e.target.value)} className={FIELD}>
-                    {booking.seats.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                  <Select label="Kursi lama" value={current} onChange={setOldSeat}
+                    options={booking.seats.map((s) => ({ value: s, label: s }))} />
                 </label>
                 <label className="flex items-center gap-1">
                   menjadi

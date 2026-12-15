@@ -1,6 +1,7 @@
 """Tes tanpa API key. Tes HTTP dilewati jika FastAPI atau httpx belum terpasang."""
 
 import os
+import secrets
 import tempfile
 import unittest
 from datetime import date, datetime, timezone
@@ -50,9 +51,16 @@ def say(text):
 
 
 def sign_in(http):
-    """Login sebagai akun demo baru pada TestClient."""
+    """Login sebagai akun penumpang baru (sudah terverifikasi) pada TestClient."""
+    import auth
+
     http.headers["x-fawazfly"] = "1"
-    assert http.post("/api/auth/demo").status_code == 200
+    name, password = f"tamu-{secrets.token_hex(3)}", "rahasia-uji-123"
+    conn = main.database()
+    auth.create_user(conn, name, password, "passenger")
+    conn.close()
+    body = {"username": name, "password": password}
+    assert http.post("/api/auth/login", json=body).status_code == 200
 
 
 def fresh_db():
@@ -191,7 +199,7 @@ class HttpTests(unittest.TestCase):
     def test_flow(self):
         fake = FakeClient(say("Halo!"))
         with tempfile.TemporaryDirectory() as folder:
-            env = {"DB_PATH": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
+            env = {"DB_PATH": os.path.join(folder, "t.db"), "DATABASE_URL": "", "GEMINI_API_KEY": "fake"}
             with mock.patch.dict(os.environ, env), mock.patch.object(main, "create_client", lambda: fake):
                 with TestClient(main.app) as http:
                     http.headers["x-fawazfly"] = "1"

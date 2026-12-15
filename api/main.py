@@ -16,6 +16,7 @@ import auth
 import chat
 import checkin
 import delays
+import mailer
 import ops
 from agent import create_client
 from bookings import BookingError, Bookings
@@ -151,12 +152,21 @@ def health():
 
 
 class Credentials(BaseModel):
-    username: str
+    username: str  # email penumpang atau username petugas
     password: str
 
 
+class Registration(BaseModel):
+    email: str
+    password: str
+
+
+class Verification(BaseModel):
+    token: str
+
+
 def sign_in(response: Response, guest_session: str, action) -> dict:
-    """Jalankan daftar, masuk, atau akun demo, lalu mulai sesi login."""
+    """Jalankan masuk atau verifikasi email, lalu mulai sesi login."""
     conn = database()
     try:
         user = action(conn)
@@ -170,9 +180,48 @@ def sign_in(response: Response, guest_session: str, action) -> dict:
     return {"user": {"username": user["username"], "role": user["role"]}}
 
 
+def send_verification(email: str, action) -> dict:
+    """Buat token verifikasi lalu kirim lewat email. Akun baru dihapus lagi jika email gagal
+    terkirim, agar alamat itu bisa didaftarkan ulang."""
+    conn = database()
+    try:
+        user, token = action(conn)
+        try:
+            mailer.send_verification(email, token)
+        except mailer.MailError as e:
+            with conn:
+                conn.execute("DELETE FROM email_tokens WHERE user_id = ?", (user["id"],))
+                if user.get("new"):
+                    conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+            raise HTTPException(503, f"{e}. Coba lagi nanti.") from e
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.message) from e
+    finally:
+        conn.close()
+    return {"sent": True, "email": user["username"]}
+
+
 @app.post("/api/auth/register")
-def register(body: Credentials, response: Response, session: str = Depends(session_id)):
-    return sign_in(response, session, lambda c: auth.register(c, body.username, body.password))
+def register(body: Registration):
+    def create(conn):
+        user, token = auth.register(conn, body.email, body.password)
+        return {**user, "new": True}, token
+
+    return send_verification(body.email.strip().lower(), create)
+
+
+@app.post("/api/auth/resend")
+def resend_verification(body: Credentials, request: Request):
+    ip = client_ip(request)
+    return send_verification(
+        body.username.strip().lower(),
+        lambda conn: auth.resend_verification(conn, body.username, body.password, ip=ip),
+    )
+
+
+@app.post("/api/auth/verify")
+def verify_email(body: Verification, response: Response, session: str = Depends(session_id)):
+    return sign_in(response, session, lambda c: auth.verify_email(c, body.token))
 
 
 @app.post("/api/auth/login")
@@ -186,16 +235,6 @@ def login(
     return sign_in(
         response, session, lambda c: auth.authenticate(c, body.username, body.password, ip=ip)
     )
-
-
-@app.post("/api/auth/demo")
-def demo_login(response: Response, session: str = Depends(session_id)):
-    return sign_in(response, session, auth.demo_account)
-
-
-@app.post("/api/auth/demo-viewer")
-def demo_viewer_login(response: Response, session: str = Depends(session_id)):
-    return sign_in(response, session, auth.demo_viewer)
 
 
 def with_ops(action):
@@ -228,8 +267,7 @@ class Disabled(BaseModel):
 
 @app.get("/api/ops/overview")
 def ops_overview(user: dict = Depends(require("view_ops"))):
-    readonly = not auth.allowed(user["role"], "handle_requests")
-    return with_ops(lambda c: ops.overview(c, readonly))
+    return with_ops(ops.overview)
 
 
 @app.post("/api/ops/requests/{code}")

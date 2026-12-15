@@ -195,7 +195,7 @@ class ConcurrentChangeTests(unittest.TestCase):
 class AfterSalesHttpTests(unittest.TestCase):
     def test_flow_from_another_browser(self):
         with tempfile.TemporaryDirectory() as folder:
-            env = {"DB_PATH": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
+            env = {"DB_PATH": os.path.join(folder, "t.db"), "DATABASE_URL": "", "GEMINI_API_KEY": "fake"}
             fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
             with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
                 sign_in(http)

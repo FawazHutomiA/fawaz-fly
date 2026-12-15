@@ -1,15 +1,16 @@
 "use client";
 
 import { createContext, FormEvent, useCallback, useContext, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
-export type User = { username: string; role: "passenger" | "viewer" | "staff" | "admin" };
+export type User = { username: string; role: "passenger" | "staff" | "admin" };
 
 type AuthState = {
   user: User | null;
   ready: boolean;
   openLogin: () => void;
-  viewDemoDashboard: () => Promise<void>;
+  signedIn: (user: User) => void;
+  login: (username: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
 };
 
@@ -38,13 +39,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await api("/api/auth/logout", "POST");
     setUser(null);
   }, []);
-  const viewDemoDashboard = useCallback(async () => {
-    const data = await api<{ user: User }>("/api/auth/demo-viewer", "POST");
+  const login = useCallback(async (username: string, password: string) => {
+    const data = await api<{ user: User }>("/api/auth/login", "POST", { username, password });
     setUser(data.user);
+    return data.user;
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, ready, openLogin, viewDemoDashboard, logout }}>
+    <AuthContext.Provider value={{ user, ready, openLogin, signedIn: setUser, login, logout }}>
       {children}
       {open && (
         <LoginDialog
@@ -84,22 +86,25 @@ export function AccountButton({ onLogout }: { onLogout?: () => void }) {
 }
 
 const FIELD = "rounded-xl border border-slate-200 bg-slate-50 px-3 py-2";
+const LINK = "text-sm font-medium text-sky-700 underline";
 
 function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn: (u: User) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [unverified, setUnverified] = useState(false);
+  const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function signIn(path: string, body?: unknown) {
+  async function attempt(action: () => Promise<void>) {
     setBusy(true);
     setError("");
     try {
-      const data = await api<{ user: User }>(path, "POST", body);
-      onSignedIn(data.user);
+      await action();
     } catch (e) {
       setError((e as Error).message);
+      setUnverified(e instanceof ApiError && e.status === 403);
     } finally {
       setBusy(false);
     }
@@ -107,7 +112,31 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    signIn(`/api/auth/${mode}`, { username, password });
+    setUnverified(false);
+    attempt(async () => {
+      if (mode === "register") {
+        const data = await api<{ email: string }>("/api/auth/register", "POST", { email, password });
+        setSentTo(data.email);
+      } else {
+        const data = await api<{ user: User }>("/api/auth/login", "POST", { username: email, password });
+        onSignedIn(data.user);
+      }
+    });
+  }
+
+  function resend() {
+    attempt(async () => {
+      const data = await api<{ email: string }>("/api/auth/resend", "POST", { username: email, password });
+      setUnverified(false);
+      setSentTo(data.email);
+    });
+  }
+
+  function switchMode(next: "login" | "register") {
+    setMode(next);
+    setError("");
+    setUnverified(false);
+    setSentTo("");
   }
 
   return (
@@ -116,7 +145,7 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
         role="dialog"
         aria-modal="true"
         aria-label={mode === "login" ? "Masuk" : "Daftar"}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-2xl bg-white p-4"
+        className="flex w-full max-w-sm flex-col gap-3 rounded-2xl bg-white p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between">
@@ -125,58 +154,69 @@ function LoginDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn:
             Tutup
           </button>
         </header>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => signIn("/api/auth/demo")}
-          className="rounded-xl bg-emerald-700 px-4 py-2 text-white disabled:opacity-50"
-        >
-          Coba dengan akun demo (sekali klik)
-        </button>
-        <p className="text-center text-xs text-slate-500">atau pakai akun sendiri</p>
-        <form onSubmit={submit} className="flex flex-col gap-2">
-          <input
-            required
-            minLength={3}
-            maxLength={20}
-            autoComplete="username"
-            aria-label="Username"
-            placeholder="Username (jangan pakai nama asli)"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className={FIELD}
-          />
-          <input
-            required
-            type="password"
-            minLength={8}
-            maxLength={72}
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            aria-label="Password"
-            placeholder="Password (minimal 8 karakter)"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={FIELD}
-          />
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <button disabled={busy} className="rounded-xl bg-sky-700 px-4 py-2 text-white disabled:opacity-50">
-            {mode === "login" ? "Masuk" : "Daftar"}
-          </button>
-        </form>
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === "login" ? "register" : "login");
-            setError("");
-          }}
-          className="text-sm underline"
-        >
-          {mode === "login" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
-        </button>
+
+        {sentTo ? (
+          <div className="flex flex-col gap-3">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+              <p className="font-semibold">Cek email Anda</p>
+              <p>
+                Link verifikasi sudah dikirim ke <b>{sentTo}</b>. Buka link itu untuk mengaktifkan akun.
+                Link berlaku 24 jam; periksa juga folder spam.
+              </p>
+            </div>
+            <button type="button" onClick={() => switchMode("login")} className={LINK}>
+              Kembali ke Masuk
+            </button>
+          </div>
+        ) : (
+          <>
+            <form onSubmit={submit} className="flex flex-col gap-2">
+              <input
+                required
+                type={mode === "register" ? "email" : "text"}
+                maxLength={254}
+                autoComplete={mode === "register" ? "email" : "username"}
+                aria-label="Email"
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={FIELD}
+              />
+              <input
+                required
+                type="password"
+                minLength={8}
+                maxLength={72}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                aria-label="Password"
+                placeholder="Password (minimal 8 karakter)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={FIELD}
+              />
+              {error && (
+                <p role="alert" className="text-sm text-red-600">
+                  {error}
+                </p>
+              )}
+              {unverified && (
+                <button type="button" disabled={busy} onClick={resend} className={`${LINK} self-start`}>
+                  Kirim ulang email verifikasi
+                </button>
+              )}
+              <button disabled={busy} className="rounded-xl bg-sky-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                {busy ? "Memproses…" : mode === "login" ? "Masuk" : "Daftar"}
+              </button>
+            </form>
+            <button
+              type="button"
+              onClick={() => switchMode(mode === "login" ? "register" : "login")}
+              className={LINK}
+            >
+              {mode === "login" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
+            </button>
+          </>
+        )}
         <p className="text-xs text-slate-500">
           Demo portofolio: jangan memakai password yang Anda gunakan di layanan lain.
         </p>

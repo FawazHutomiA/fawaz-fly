@@ -32,13 +32,13 @@ class OpsTests(unittest.TestCase):
     def setUp(self):
         self.conn = connect()
         ensure_schedule(self.conn, TODAY)
-        self.user = auth.register(self.conn, "sari", PASSWORD, NOW)
+        self.user = auth.create_user(self.conn, "sari", PASSWORD, "passenger", NOW)
         self.booking = paid_booking(self.conn, auth.owner_of(self.user, ""))
         self.code = self.booking["code"]
         self.owner = Bookings(self.conn, auth.owner_of(self.user, ""), NOW)
 
     def test_overview(self):
-        data = ops.overview(self.conn, False, NOW)
+        data = ops.overview(self.conn, NOW)
         found = next(b for b in data["bookings"] if b["code"] == self.code)
         self.assertEqual((found["owner"], found["passengers"][0]), ("sari", "Sari Wijaya"))
         flight = next(f for f in data["flights"] if f["flight_id"] == self.booking["flight_id"])
@@ -46,18 +46,11 @@ class OpsTests(unittest.TestCase):
         self.assertGreaterEqual(flight["taken"], flight["booked"])
         self.assertEqual(flight["capacity"], 174)
 
-    def test_readonly_data_is_masked(self):
-        aftersales.request_cancellation(self.owner, self.code, "alasan sangat pribadi")
-        shown = json.dumps(ops.overview(self.conn, True, NOW))
-        for secret in ("Sari", "Wijaya", "sari", self.code, "pribadi"):
-            self.assertNotIn(secret, shown)
-        self.assertIn("S*** W***", shown)
-
     def test_decision_is_audited(self):
         with self.assertRaises(ops.OpsError):
             ops.decide_cancellation(self.conn, "petugas", self.code, True, NOW)
         aftersales.request_cancellation(self.owner, self.code, "batal saja")
-        self.assertEqual(ops.overview(self.conn, False, NOW)["bookings"][0]["code"], self.code)
+        self.assertEqual(ops.overview(self.conn, NOW)["bookings"][0]["code"], self.code)
         ops.decide_cancellation(self.conn, "petugas", self.code.lower(), True, NOW)
         self.assertEqual(self.owner.get(self.code)["status"], "cancelled")
         entries = ops.audit_entries(self.conn)
@@ -81,7 +74,7 @@ class OpsTests(unittest.TestCase):
 
     def test_user_management(self):
         ops.create_staff(self.conn, "bos", "petugas", PASSWORD, "staff")
-        for role in ("passenger", "viewer", "root"):
+        for role in ("passenger", "root"):
             with self.assertRaises(ops.OpsError):
                 ops.create_staff(self.conn, "bos", "lain", PASSWORD, role)
         with self.assertRaises(ops.OpsError):
@@ -89,31 +82,18 @@ class OpsTests(unittest.TestCase):
         with self.assertRaises(ops.OpsError):
             ops.set_user_disabled(self.conn, "bos", "tidakada", True)
         ops.set_user_disabled(self.conn, "bos", "petugas", True)
-        auth.demo_account(self.conn, NOW)
         listed = ops.list_users(self.conn)
-        self.assertEqual(listed["demo_accounts"], 1)
+        self.assertEqual(listed["passengers"], 1)  # penumpang hanya dihitung, tidak didaftar
+        self.assertNotIn("sari", [u["username"] for u in listed["users"]])
         self.assertTrue(next(u for u in listed["users"] if u["username"] == "petugas")["disabled"])
         self.assertNotIn(PASSWORD, json.dumps([listed, ops.audit_entries(self.conn)]))
-
-    def test_demo_viewer_is_readonly_and_fails_closed(self):
-        viewer = auth.demo_viewer(self.conn, NOW)
-        token = auth.start_session(self.conn, viewer["id"], NOW)
-        self.assertEqual(auth.user_for(self.conn, token, NOW)["role"], "viewer")
-        for permission in ("book", "handle_requests", "manage"):
-            self.assertFalse(auth.allowed("viewer", permission))
-        tools = FlightTools(self.conn, NOW, auth.owner_of(viewer, ""), role="viewer")
-        for name in BOOKING_TOOLS:
-            self.assertIn("error", tools.run(name, {}))
-        with self.conn:
-            self.conn.execute("DELETE FROM readonly_users")
-        self.assertEqual(auth.user_for(self.conn, token, NOW)["role"], "passenger")
 
 
 @unittest.skipUnless(main, "FastAPI atau httpx belum terpasang")
 class OpsHttpTests(unittest.TestCase):
     def test_access_matrix(self):
         with tempfile.TemporaryDirectory() as folder:
-            env = {"DB_PATH": os.path.join(folder, "t.db"), "GEMINI_API_KEY": "fake"}
+            env = {"DB_PATH": os.path.join(folder, "t.db"), "DATABASE_URL": "", "GEMINI_API_KEY": "fake"}
             fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
             with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
                 http.headers["x-fawazfly"] = "1"
@@ -142,12 +122,9 @@ class OpsHttpTests(unittest.TestCase):
                 self.assertEqual(statuses(), [401] * 7)
                 login("tamu1")
                 self.assertEqual(statuses(), [403] * 7)
-                self.assertEqual(
-                    http.post("/api/auth/demo-viewer").json()["user"]["role"], "viewer"
-                )
-                self.assertEqual(statuses(), [200, 403, 403, 403, 403, 403, 403])
-                self.assertEqual(http.get("/api/bookings").status_code, 403)
+                self.assertEqual(http.post("/api/auth/demo-viewer").status_code, 404)
                 login("petugas")
+                self.assertEqual(http.get("/api/bookings").status_code, 403)
                 self.assertEqual(statuses(), [200, 409, 200, 403, 403, 403, 403])
                 login("bos")
                 self.assertEqual(statuses(), [200, 409, 200, 200, 200, 200, 200])

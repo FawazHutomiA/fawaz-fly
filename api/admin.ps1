@@ -35,9 +35,9 @@ if ($argumen.Count -gt 0 -and $argumen[0] -eq "akun") {
 }
 
 try {
-    $env:FLY_DATABASE_URL = $url
+    $env:DATABASE_URL = $url
     & $python (Join-Path $PSScriptRoot $skrip) @argumen
 }
 finally {
-    Remove-Item Env:FLY_DATABASE_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
 }

@@ -220,7 +220,7 @@ class BookingHttpTests(unittest.TestCase):
     def test_flow(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "t.db")
-            env = {"DB_PATH": path, "GEMINI_API_KEY": "fake"}
+            env = {"DB_PATH": path, "DATABASE_URL": "", "GEMINI_API_KEY": "fake"}
             fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
             with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
                 sign_in(http)

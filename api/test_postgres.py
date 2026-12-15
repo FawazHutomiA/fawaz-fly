@@ -43,14 +43,13 @@ class TranslationTests(unittest.TestCase):
         self.assertIn(sqlite3.IntegrityError, db.CONFLICT_ERRORS)
 
     def test_database_url_choice(self):
-        clean = {k: v for k, v in os.environ.items() if k not in
-                 ("FLY_DATABASE_URL", "DATABASE_URL", "VERCEL", "DB_PATH")}
-        with mock.patch.dict(os.environ, {**clean, "DATABASE_URL": "postgres://lokal"}, clear=True):
-            self.assertEqual(db.database_url(), "fawazfly.db")  # diabaikan di lokal
-        with mock.patch.dict(os.environ, {**clean, "DATABASE_URL": "postgres://x", "VERCEL": "1"}, clear=True):
+        clean = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "DB_PATH")}
+        with mock.patch.dict(os.environ, clean, clear=True):
+            self.assertEqual(db.database_url(), "fawazfly.db")
+        with mock.patch.dict(os.environ, {**clean, "DB_PATH": "lain.db"}, clear=True):
+            self.assertEqual(db.database_url(), "lain.db")
+        with mock.patch.dict(os.environ, {**clean, "DATABASE_URL": "postgres://x", "DB_PATH": "lain.db"}, clear=True):
             self.assertEqual(db.database_url(), "postgres://x")
-        with mock.patch.dict(os.environ, {**clean, "FLY_DATABASE_URL": "postgres://y"}, clear=True):
-            self.assertEqual(db.database_url(), "postgres://y")
 
 
 @unittest.skipUnless(TEST_URL, "FLY_TEST_DATABASE_URL belum diisi")

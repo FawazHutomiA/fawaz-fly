@@ -1,6 +1,6 @@
 """Isi jadwal 14 hari ke database. Jalankan sekali sebelum deploy agar permintaan pertama cepat.
 
-    $env:FLY_DATABASE_URL = "postgresql://..."    # dari Neon
+    $env:DATABASE_URL = "postgresql://..."    # dari Neon
     .\\.venv\\Scripts\\python seed.py
 
 Aman dijalankan berulang.

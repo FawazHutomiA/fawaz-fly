@@ -66,17 +66,18 @@ ditambahkan; angka di bawah masih dari Sprint 5.
 
 ## Dashboard petugas (Sprint 6B)
 
-Dashboard di `/admin`:
+Dashboard di `/admin`, terpisah dari halaman penumpang: tidak ditautkan dari navigasi, punya
+layar masuk sendiri, dan ditandai `noindex` agar tidak muncul di mesin pencari. Tampilannya
+seperti CMS (menu samping, kartu ringkasan, tabel).
 
-| Fitur | Demo (hanya baca) | Staf | Admin |
-|---|:-:|:-:|:-:|
-| Keterisian penerbangan 3 hari, daftar booking | ya, disamarkan | ya | ya |
-| Setujui atau tolak pembatalan, verifikasi boarding pass | tidak | ya | ya |
-| Buat dan nonaktifkan akun petugas, log audit | tidak | tidak | ya |
+| Fitur | Staf | Admin |
+|---|:-:|:-:|
+| Keterisian penerbangan 3 hari, daftar booking | ya | ya |
+| Setujui atau tolak pembatalan, verifikasi boarding pass | ya | ya |
+| Atur delay, buat dan nonaktifkan akun petugas, log audit | tidak | ya |
 
-- "Lihat dashboard demo" membuat akun hanya-baca sekali klik. Nama, username, kode booking, dan
-  alasan pembatalan disamarkan. Peran dasarnya penumpang, jadi jika tandanya hilang ia tidak naik
-  menjadi petugas.
+- Tidak ada akun demo. Admin pertama dibuat dari terminal; admin lalu membuat akun staf di menu
+  Akun. Daftar akun hanya menampilkan petugas; akun penumpang hanya dihitung.
 - Perubahan oleh petugas (juga lewat skrip terminal) tercatat di `audit_log`. Token boarding pass
   dan password tidak dicatat.
 
@@ -87,8 +88,12 @@ Dashboard di `/admin`:
 | Cari penerbangan, peta kursi, tanya aturan | ya | ya | ya | ya |
 | Tahan, bayar, kelola booking sendiri, check-in | tidak | ya | tidak | tidak |
 
-- Username dan password, tanpa email. Password di-hash `scrypt`; sesi 7 hari di database.
-- Pendaftaran publik selalu menjadi penumpang. Ada tombol akun demo sekali klik.
+- Penumpang mendaftar dengan email dan password, lalu membuka link verifikasi yang dikirim ke
+  email itu (berlaku 24 jam, sekali pakai, database hanya menyimpan hash token). Sebelum
+  terverifikasi, login ditolak dan sesi tidak berlaku. Kirim ulang link butuh password yang benar
+  dan dibatasi 3 kali per jam, jadi tidak bisa dipakai untuk membanjiri email orang lain.
+- Petugas (staf dan admin) memakai username dan password, tanpa verifikasi email.
+- Password di-hash `scrypt`; sesi 7 hari di database. Pendaftaran publik selalu menjadi penumpang.
 - Hak akses diperiksa server pada endpoint dan tool. Peran tidak pernah diambil dari isi chat.
 - Gagal login dibatasi per 15 menit: 5 per username dari satu IP, 30 per IP, dan 30 per username
   dari semua IP. Tidak ada batas global, jadi penyerang tidak bisa mengunci login semua orang, dan
@@ -97,10 +102,17 @@ Dashboard di `/admin`:
 - Booking lama milik browser dipindahkan ke akun saat login.
 - Kuota chat: tamu 10 per jam, akun 30 per jam, total 200 per hari.
 
-Akun admin pertama dibuat dari terminal (password diketik di sana):
+Akun admin pertama dibuat dari terminal (password diketik di sana, tidak tampil):
 
 ```powershell
 cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python users.py buat NAMA-ADMIN admin
+```
+
+macOS/Linux. Skrip membaca `DATABASE_URL` dari `api/.env`, jadi akun langsung masuk ke database
+produksi jika `.env` berisi koneksi Neon:
+
+```bash
+cd ~/Documents/my-work/fawaz-fly/api && .venv/bin/python users.py buat admin admin
 ```
 
 Untuk produksi: `& "$HOME\Documents\fawaz-fly\api\admin.ps1" akun buat NAMA-ADMIN admin`
@@ -224,7 +236,7 @@ cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python admin.py
 .\.venv\Scripts\python admin.py tolak KODE
 ```
 
-Untuk data produksi, set `$env:FLY_DATABASE_URL` ke koneksi Neon lebih dulu.
+Untuk data produksi, set `$env:DATABASE_URL` ke koneksi Neon lebih dulu (atau isi di `api/.env`).
 
 ## Arsitektur
 
@@ -345,7 +357,9 @@ dimatikan. Saat menghubungkan ke project, isi Custom Prefix `DATABASE` agar vari
 `DATABASE_URL`.
 
 **2. Backend.** Import repository, set **Root Directory** `api`, lalu isi variabel
-`GEMINI_API_KEY`. Hubungkan database Neon ke project ini. Entry point sudah diatur di
+`GEMINI_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, dan `APP_URL` (alamat produksi frontend,
+tanpa garis miring di akhir; dipakai untuk link verifikasi email). App Password dibuat di akun
+Google: Keamanan, Verifikasi 2 Langkah, App passwords. Hubungkan database Neon ke project ini. Entry point sudah diatur di
 `api/pyproject.toml` (`main:app`). Setelah deploy, `GET /api/health` harus membalas `{"ok": true}`.
 
 **3. Frontend.** Import repository yang sama sebagai project kedua, set **Root Directory** `web`,
@@ -355,13 +369,13 @@ dan isi variabel `API_URL` dengan alamat produksi backend (tanpa garis miring di
 mengisinya lebih dulu dari komputer Anda:
 
 ```powershell
-cd "$HOME\Documents\fawaz-fly\api"; $env:FLY_DATABASE_URL = "koneksi-neon"; .\.venv\Scripts\python seed.py
+cd "$HOME\Documents\fawaz-fly\api"; $env:DATABASE_URL = "koneksi-neon"; .\.venv\Scripts\python seed.py
 ```
 
 Catatan:
 
 - Bagikan alamat produksi frontend. Alamat khusus per-deployment dilindungi login Vercel.
-- `DATABASE_URL` hanya dibaca di Vercel; di komputer lokal dipakai `FLY_DATABASE_URL` atau SQLite.
+- `DATABASE_URL` dipakai di Vercel dan di komputer lokal (`api/.env`); jika kosong, dipakai SQLite.
 - Tabel `usage_log` dan `chat_sessions` belum dibersihkan otomatis.
 - Paket Hobby Vercel ditujukan untuk pemakaian non-komersial.
 
@@ -375,6 +389,7 @@ Catatan:
 | `api/bookings.py` | Tahan kursi, pembayaran simulasi, kode booking |
 | `api/aftersales.py` | Cek booking, ganti kursi, pembatalan |
 | `api/admin.py` | Alat admin terminal |
+| `api/mailer.py` | Email verifikasi lewat Gmail SMTP |
 | `api/retrieval.py` | Pencarian aturan dan sitasi |
 | `api/checkin.py` | Check-in, boarding pass, bagasi, makanan |
 | `api/policies/` | Dokumen aturan maskapai |

@@ -97,7 +97,13 @@ CREATE TABLE IF NOT EXISTS users (
     password TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('passenger', 'staff', 'admin')),
     created TEXT NOT NULL,
-    disabled INTEGER NOT NULL DEFAULT 0
+    disabled INTEGER NOT NULL DEFAULT 0,
+    verified INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS email_tokens (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id),
+    expires TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS auth_sessions (
     token TEXT PRIMARY KEY,
@@ -116,9 +122,6 @@ CREATE TABLE IF NOT EXISTS reschedule_proposals (
     flight_id TEXT NOT NULL REFERENCES flights (id),
     seats TEXT NOT NULL,
     expires TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS readonly_users (
-    user_id TEXT PRIMARY KEY REFERENCES users (id)
 );
 CREATE TABLE IF NOT EXISTS audit_log (
     created TEXT NOT NULL,
@@ -175,14 +178,9 @@ CONFLICT_ERRORS = _conflict_errors()
 
 
 def database_url() -> str:
-    """FLY_DATABASE_URL, atau DATABASE_URL khusus di Vercel, selain itu file SQLite.
-
-    DATABASE_URL di komputer lokal diabaikan agar database proyek lain tidak terpakai.
-    """
-    url = os.getenv("FLY_DATABASE_URL")
-    if not url and os.getenv("VERCEL"):
-        url = os.getenv("DATABASE_URL")
-    return url or os.getenv("DB_PATH", "fawazfly.db")
+    """DATABASE_URL (PostgreSQL Neon), di Vercel maupun di komputer lokal lewat api/.env.
+    Jika kosong, file SQLite di DB_PATH (bawaan fawazfly.db)."""
+    return os.getenv("DATABASE_URL") or os.getenv("DB_PATH", "fawazfly.db")
 
 
 class Postgres:
@@ -216,6 +214,10 @@ def prepare_postgres(conn: Postgres) -> None:
     with conn:
         conn.execute("SELECT pg_advisory_xact_lock(74121)")  # cegah dua instance membuat tabel
         conn.execute(SCHEMA)
+        # Database lama belum punya kolom verified (akun lama dianggap sudah terverifikasi).
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS verified INTEGER NOT NULL DEFAULT 1"
+        )
 
 
 def connect(path: str = ":memory:"):
@@ -238,4 +240,7 @@ def connect(path: str = ":memory:"):
     if "booking_code" not in [c[1] for c in conn.execute("PRAGMA table_info(taken_seats)")]:
         with conn:
             conn.execute("ALTER TABLE taken_seats ADD COLUMN booking_code TEXT")
+    if "verified" not in [c[1] for c in conn.execute("PRAGMA table_info(users)")]:
+        with conn:
+            conn.execute("ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1")
     return conn
