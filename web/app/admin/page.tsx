@@ -287,7 +287,7 @@ function OverviewSkeleton() {
 
 /** Layar masuk khusus petugas, terpisah dari dialog masuk penumpang. */
 function Gate() {
-  const { user, login, logout } = useAuth();
+  const { login } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -310,10 +310,7 @@ function Gate() {
     event.preventDefault();
     setError("");
     if (!validate(event.currentTarget)) return;
-    attempt(async () => {
-      const signedIn = await login(username, password);
-      if (signedIn.role === "passenger") setError("Akun penumpang tidak punya akses ke panel petugas.");
-    });
+    attempt(() => login(username, password));
   }
 
   return (
@@ -344,36 +341,25 @@ function Gate() {
             <h2 className="text-xl font-bold">Masuk</h2>
             <p className="text-sm text-slate-500">Khusus akun staf dan admin.</p>
           </div>
-          {user?.role === "passenger" ? (
-            <div className="flex flex-col gap-2 text-sm">
-              <p>
-                Anda masuk sebagai penumpang <b>{user.username}</b>. Keluar dulu untuk memakai akun petugas.
-              </p>
-              <button type="button" onClick={() => logout()} className={`${BUTTON} self-start`}>
-                Keluar
-              </button>
+          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <input required name="username" minLength={3} maxLength={20} autoComplete="username" aria-label="Username"
+                aria-invalid={!!errors.username} placeholder="Username" value={username}
+                onChange={(e) => { setUsername(e.target.value); clear("username"); }}
+                className={`${FIELD} ${errors.username ? INVALID : ""}`} />
+              <FieldError message={errors.username} />
             </div>
-          ) : (
-            <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1">
-                <input required name="username" minLength={3} maxLength={20} autoComplete="username" aria-label="Username"
-                  aria-invalid={!!errors.username} placeholder="Username" value={username}
-                  onChange={(e) => { setUsername(e.target.value); clear("username"); }}
-                  className={`${FIELD} ${errors.username ? INVALID : ""}`} />
-                <FieldError message={errors.username} />
-              </div>
-              <div className="flex flex-col gap-1">
-                <PasswordInput required name="password" minLength={8} maxLength={72} autoComplete="current-password"
-                  aria-label="Password" aria-invalid={!!errors.password} placeholder="Password" value={password}
-                  onChange={(e) => { setPassword(e.target.value); clear("password"); }}
-                  className={`${FIELD} ${errors.password ? INVALID : ""}`} />
-                <FieldError message={errors.password} />
-              </div>
-              <button disabled={busy} className="rounded-lg bg-sky-700 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-300/50 hover:bg-sky-800 disabled:opacity-50">
-                Masuk
-              </button>
-            </form>
-          )}
+            <div className="flex flex-col gap-1">
+              <PasswordInput required name="password" minLength={8} maxLength={72} autoComplete="current-password"
+                aria-label="Password" aria-invalid={!!errors.password} placeholder="Password" value={password}
+                onChange={(e) => { setPassword(e.target.value); clear("password"); }}
+                className={`${FIELD} ${errors.password ? INVALID : ""}`} />
+              <FieldError message={errors.password} />
+            </div>
+            <button disabled={busy} className="rounded-lg bg-sky-700 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-300/50 hover:bg-sky-800 disabled:opacity-50">
+              Masuk
+            </button>
+          </form>
           {error && (
             <p role="alert" className="text-sm text-red-600">
               {error}

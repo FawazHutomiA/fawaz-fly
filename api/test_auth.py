@@ -262,8 +262,12 @@ class AuthHttpTests(unittest.TestCase):
                 conn = main.database()
                 auth.create_user(conn, "petugas", PASSWORD, "staff")
                 conn.close()
-                http.post("/api/auth/login", json={"username": "petugas", "password": PASSWORD})
-                self.assertEqual(http.get("/api/bookings").status_code, 403)
+                staff = {"username": "petugas", "password": PASSWORD}
+                refused = http.post("/api/auth/login", json=staff)  # petugas tidak masuk lewat situs
+                self.assertEqual(refused.status_code, 403)
+                self.assertIn("panel petugas", refused.json()["detail"])
+                self.assertEqual(http.post("/api/ops/login", json=staff).status_code, 200)
+                self.assertEqual(http.get("/api/bookings").status_code, 200)  # sesi penumpang tetap
 
     def test_failed_email_frees_the_address(self):
         with tempfile.TemporaryDirectory() as folder:

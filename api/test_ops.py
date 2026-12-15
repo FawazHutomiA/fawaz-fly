@@ -115,19 +115,43 @@ class OpsHttpTests(unittest.TestCase):
                 def statuses():
                     return [http.request(m, p, json=b).status_code for m, p, b in calls]
 
-                def login(name):
+                def login(name, door="/api/ops/login", expected=200):
                     body = {"username": name, "password": PASSWORD}
-                    self.assertEqual(http.post("/api/auth/login", json=body).status_code, 200)
+                    self.assertEqual(http.post(door, json=body).status_code, expected, (name, door))
 
                 self.assertEqual(statuses(), [401] * 7)
-                login("tamu1")
-                self.assertEqual(statuses(), [403] * 7)
+                login("tamu1", "/api/auth/login")  # sesi situs tidak membuka panel petugas
+                self.assertEqual(statuses(), [401] * 7)
+                login("tamu1", expected=403)
                 self.assertEqual(http.post("/api/auth/demo-viewer").status_code, 404)
                 login("petugas")
-                self.assertEqual(http.get("/api/bookings").status_code, 403)
+                self.assertEqual(http.get("/api/bookings").status_code, 200)  # penumpang tetap masuk
                 self.assertEqual(statuses(), [200, 409, 200, 403, 403, 403, 403])
                 login("bos")
                 self.assertEqual(statuses(), [200, 409, 200, 200, 200, 200, 200])
+
+    def test_site_and_panel_sessions_are_separate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = {"DB_PATH": os.path.join(folder, "t.db"), "DATABASE_URL": "", "GEMINI_API_KEY": "fake"}
+            fake = mock.patch.object(main, "create_client", lambda: FakeClient(say("ok")))
+            with mock.patch.dict(os.environ, env), fake, TestClient(main.app) as http:
+                http.headers["x-fawazfly"] = "1"
+                conn = main.database()
+                auth.create_user(conn, "bos", PASSWORD, "admin")
+                auth.create_user(conn, "tamu1", PASSWORD, "passenger")
+                conn.close()
+                body = lambda name: {"username": name, "password": PASSWORD}  # noqa: E731
+
+                http.post("/api/auth/login", json=body("tamu1"))
+                http.post("/api/ops/login", json=body("bos"))
+                me = lambda path: (http.get(path).json()["user"] or {}).get("username")  # noqa: E731
+                self.assertEqual((me("/api/auth/me"), me("/api/ops/me")), ("tamu1", "bos"))
+
+                http.post("/api/ops/logout")
+                self.assertEqual((me("/api/auth/me"), me("/api/ops/me")), ("tamu1", None))
+                http.post("/api/ops/login", json=body("bos"))
+                http.post("/api/auth/logout")
+                self.assertEqual((me("/api/auth/me"), me("/api/ops/me")), (None, "bos"))
 
 
 if __name__ == "__main__":

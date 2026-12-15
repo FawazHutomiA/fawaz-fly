@@ -24,28 +24,34 @@ export function useAuth() {
   return state;
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+/**
+ * Sesi login. Situs penumpang ("site") dan panel petugas ("ops") memakai sesi terpisah
+ * (cookie berbeda di server), jadi keduanya bisa aktif bersamaan dan keluar dari satu sisi
+ * tidak mengeluarkan sisi lainnya. Panel petugas membungkus halamannya dengan scope="ops".
+ */
+export function AuthProvider({ children, scope = "site" }: { children: React.ReactNode; scope?: "site" | "ops" }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
+  const base = scope === "ops" ? "/api/ops" : "/api/auth";
 
   useEffect(() => {
-    api<{ user: User | null }>("/api/auth/me")
+    api<{ user: User | null }>(`${base}/me`)
       .then((data) => setUser(data.user))
       .catch(() => {})
       .finally(() => setReady(true));
-  }, []);
+  }, [base]);
 
   const openLogin = useCallback(() => setOpen(true), []);
   const logout = useCallback(async () => {
-    await api("/api/auth/logout", "POST");
+    await api(`${base}/logout`, "POST");
     setUser(null);
-  }, []);
+  }, [base]);
   const login = useCallback(async (username: string, password: string) => {
-    const data = await api<{ user: User }>("/api/auth/login", "POST", { username, password });
+    const data = await api<{ user: User }>(`${base}/login`, "POST", { username, password });
     setUser(data.user);
     return data.user;
-  }, []);
+  }, [base]);
 
   return (
     <AuthContext.Provider value={{ user, ready, openLogin, signedIn: setUser, login, logout }}>

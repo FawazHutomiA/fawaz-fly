@@ -152,25 +152,48 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def current_user(
-    request: Request, auth_token: str | None = Cookie(default=None, alias="auth")
-) -> dict | None:
-    if not auth_token:
+# Dua sesi yang benar-benar terpisah: situs penumpang dan panel petugas memakai cookie
+# berbeda, jadi penumpang dan petugas bisa masuk bersamaan di satu browser tanpa saling
+# menimpa. Sesi situs hanya berlaku untuk penumpang, sesi panel hanya untuk staf/admin.
+SITE_COOKIE, OPS_COOKIE = "auth", "ops_auth"
+SITE_ROLES, OPS_ROLES = ("passenger",), ("staff", "admin")
+
+
+def _user_from(request: Request, token: str | None, roles: tuple) -> dict | None:
+    if not token:
         return None
     conn = database()
     try:
-        user = auth.user_for(conn, auth_token)
+        user = auth.user_for(conn, token)
     finally:
         conn.close()
-    if user:  # dibaca middleware log; contextvar dari thread dependency tidak terbawa keluar
-        request.state.actor = logs.user_label(user)
+    if not user or user["role"] not in roles:
+        return None
+    # dibaca middleware log; contextvar dari thread dependency tidak terbawa keluar
+    request.state.actor = logs.user_label(user)
     return user
 
 
-def require(permission: str):
-    """Dependency: 401 jika belum login, 403 jika peran tidak berhak."""
+def current_user(
+    request: Request, token: str | None = Cookie(default=None, alias=SITE_COOKIE)
+) -> dict | None:
+    """Penumpang yang masuk di situs."""
+    return _user_from(request, token, SITE_ROLES)
 
-    def check(user: dict | None = Depends(current_user)) -> dict:
+
+def ops_user(
+    request: Request, token: str | None = Cookie(default=None, alias=OPS_COOKIE)
+) -> dict | None:
+    """Staf atau admin yang masuk di panel petugas."""
+    return _user_from(request, token, OPS_ROLES)
+
+
+def require(permission: str):
+    """Dependency: 401 jika belum login, 403 jika peran tidak berhak. Izin "book" memakai
+    sesi situs; izin lain memakai sesi panel petugas."""
+    source = current_user if permission == "book" else ops_user
+
+    def check(user: dict | None = Depends(source)) -> dict:
         if not user:
             raise HTTPException(401, "Silakan masuk dulu")
         if not auth.allowed(user["role"], permission):
@@ -228,18 +251,29 @@ class Verification(BaseModel):
     token: str
 
 
-def sign_in(response: Response, guest_session: str, action) -> dict:
-    """Jalankan masuk atau verifikasi email, lalu mulai sesi login."""
+WRONG_DOOR = {
+    "site": "Akun petugas masuk lewat panel petugas (/admin).",
+    "ops": "Akun penumpang tidak punya akses ke panel petugas.",
+}
+
+
+def sign_in(response: Response, guest_session: str | None, action, scope: str = "site") -> dict:
+    """Jalankan masuk atau verifikasi email, lalu mulai sesi login di situs atau panel."""
+    roles, cookie = (SITE_ROLES, SITE_COOKIE) if scope == "site" else (OPS_ROLES, OPS_COOKIE)
     conn = database()
     try:
         user = action(conn)
+        if user["role"] not in roles:
+            raise HTTPException(403, WRONG_DOOR[scope])
         token = auth.start_session(conn, user["id"])
-        auth.claim_guest_bookings(conn, guest_session, user)
+        if guest_session:
+            auth.claim_guest_bookings(conn, guest_session, user)
     except auth.AuthError as e:
         raise HTTPException(e.status, e.message) from e
     finally:
         conn.close()
-    _set_cookie(response, "auth", token, auth.SESSION_DAYS * 86400)
+    log.info("Masuk %s: %s", "situs" if scope == "site" else "panel petugas", logs.user_label(user))
+    _set_cookie(response, cookie, token, auth.SESSION_DAYS * 86400)
     return {"user": {"username": user["username"], "role": user["role"]}}
 
 
@@ -402,21 +436,51 @@ def reschedule_discard(code: str, owner: str = Depends(passenger)):
     return with_bookings(owner, lambda b: delays.discard(b, code))
 
 
-@app.post("/api/auth/logout")
-def logout(response: Response, auth_token: str | None = Cookie(default=None, alias="auth")):
+def end_session(token: str | None) -> None:
     conn = database()
     try:
-        auth.end_session(conn, auth_token)
+        auth.end_session(conn, token)
     finally:
         conn.close()
-    response.delete_cookie("auth")
+
+
+def public(user: dict | None) -> dict:
+    return {"user": {"username": user["username"], "role": user["role"]} if user else None}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, token: str | None = Cookie(default=None, alias=SITE_COOKIE)):
+    """Keluar dari situs saja; sesi panel petugas tidak tersentuh."""
+    end_session(token)
+    response.delete_cookie(SITE_COOKIE)
     response.delete_cookie("session")  # percakapan tidak diwariskan ke pengguna berikutnya
     return {"ok": True}
 
 
 @app.get("/api/auth/me")
 def me(user: dict | None = Depends(current_user)):
-    return {"user": {"username": user["username"], "role": user["role"]} if user else None}
+    return public(user)
+
+
+@app.post("/api/ops/login")
+def ops_login(body: Credentials, request: Request, response: Response):
+    ip = client_ip(request)
+    return sign_in(
+        response, None, lambda c: auth.authenticate(c, body.username, body.password, ip=ip), "ops"
+    )
+
+
+@app.post("/api/ops/logout")
+def ops_logout(response: Response, token: str | None = Cookie(default=None, alias=OPS_COOKIE)):
+    """Keluar dari panel petugas saja; sesi penumpang di situs tidak tersentuh."""
+    end_session(token)
+    response.delete_cookie(OPS_COOKIE)
+    return {"ok": True}
+
+
+@app.get("/api/ops/me")
+def ops_me(user: dict | None = Depends(ops_user)):
+    return public(user)
 
 
 @app.post("/api/chat")

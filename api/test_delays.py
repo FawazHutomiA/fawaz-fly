@@ -178,7 +178,7 @@ class DelayHttpTests(unittest.TestCase):
                 path, body = f"/api/ops/flights/{flight}/delay", {"minutes": 90, "note": "x"}
                 self.assertEqual(http.post(path, json=body).status_code, 401)
                 for name, expected in (("petugas", 403), ("bos", 200)):
-                    http.post("/api/auth/login",
+                    http.post("/api/ops/login",
                               json={"username": name, "password": "rahasia-uji-123"})
                     self.assertEqual(http.post(path, json=body).status_code, expected, name)
 
