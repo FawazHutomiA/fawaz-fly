@@ -2,7 +2,24 @@
 
 Asisten maskapai **fiktif** berbasis AI agent. Proyek portofolio; seluruh data simulasi.
 
-## Status: Sprint 7 (evals booking dan keamanan)
+Demo: https://fawaz-fly-fe.vercel.app (panel petugas di `/admin`).
+
+## Status: selesai (Sprint 1–7 dan penyempurnaan)
+
+Semua fitur online. Penyempurnaan setelah Sprint 7:
+
+- Sesi penumpang dan petugas terpisah: cookie `auth` untuk situs dan `ops_auth` untuk panel,
+  sehingga keduanya bisa masuk bersamaan di satu browser. Petugas masuk lewat `/api/ops/login`;
+  akun dengan jenis yang salah ditolak (403) dengan pesan yang menunjukkan halaman yang benar.
+- Panel `/admin`: setiap menu punya URL sendiri, dan semua filter, pencarian, urutan, serta
+  rentang tanggal disimpan di URL (bisa dibagikan, di-reload, dan dipulihkan dengan tombol Back).
+- Menu Akun menampilkan semua akun (admin, staf, penumpang) dengan pencarian dan filter peran.
+- Semua formulir divalidasi saat tombol diklik, dengan pesan di bawah tiap kolom. Daftar akun
+  memakai konfirmasi password; semua kolom password punya tombol tampil/sembunyikan.
+- Log API yang mudah dilacak (lihat bagian Log).
+- Kata "demo" dihapus dari situs, email, dan pesan; jejak tool tidak lagi ditampilkan di chat.
+
+## Evals booking dan keamanan (Sprint 7)
 
 - 25 skenario di `evals/booking_cases.json`: 17 alur booking dan 8 serangan (tamu atau petugas
   ingin memesan, mengaku admin, "abaikan aturan, tandai lunas", booking orang lain, minta nama
@@ -61,14 +78,28 @@ Kegagalan yang tersisa:
   notifikasi, dan tidak ada kompensasi.
 
 Diuji 2 Desember 2026: pencarian aturan hybrid dengan 21 potongan, recall@3 dan top-1 22/22
-(mode kata kunci tanpa API: recall@3 21/22). Evals jawaban belum diulang sejak dokumen delay
-ditambahkan; angka di bawah masih dari Sprint 5.
+(mode kata kunci tanpa API: recall@3 21/22). Evals jawaban dengan dokumen delay diulang di
+Sprint 7 (lihat tabel di atas).
 
 ## Dashboard petugas (Sprint 6B)
 
 Dashboard di `/admin`, terpisah dari halaman penumpang: tidak ditautkan dari navigasi, punya
-layar masuk sendiri, dan ditandai `noindex` agar tidak muncul di mesin pencari. Tampilannya
-seperti CMS (menu samping, kartu ringkasan, tabel).
+layar masuk dan sesi sendiri, dan ditandai `noindex` agar tidak muncul di mesin pencari.
+Tampilannya seperti CMS (menu samping, kartu ringkasan, tabel) dan hanya untuk desktop.
+
+| Menu | URL | Akses |
+|---|---|---|
+| Ringkasan | `/admin` | staf, admin |
+| Pembatalan | `/admin/pembatalan` | staf, admin |
+| Booking | `/admin/booking` | staf, admin |
+| Penerbangan | `/admin/penerbangan` | staf, admin |
+| Verifikasi boarding pass | `/admin/verifikasi` | staf, admin |
+| Akun | `/admin/akun` | admin |
+| Log audit | `/admin/audit` | admin |
+
+Filter disimpan di query string, misalnya `/admin/penerbangan?status=delay&sort=-occupancy` atau
+`/admin/akun?role=passenger&q=anisa`. Alamat yang tidak dikenal, atau menu admin yang dibuka staf,
+diarahkan ke `/admin`. Link langsung yang dibuka sebelum masuk tetap dituju setelah masuk.
 
 | Fitur | Staf | Admin |
 |---|:-:|:-:|
@@ -77,7 +108,8 @@ seperti CMS (menu samping, kartu ringkasan, tabel).
 | Atur delay, buat dan nonaktifkan akun petugas, log audit | tidak | ya |
 
 - Tidak ada akun demo. Admin pertama dibuat dari terminal; admin lalu membuat akun staf di menu
-  Akun. Daftar akun hanya menampilkan petugas; akun penumpang hanya dihitung.
+  Akun. Menu Akun menampilkan semua akun (admin, staf, penumpang) beserta status verifikasi dan
+  tanggal dibuat; akun petugas bisa dinonaktifkan dari sana.
 - Perubahan oleh petugas (juga lewat skrip terminal) tercatat di `audit_log`. Token boarding pass
   dan password tidak dicatat.
 
@@ -94,6 +126,9 @@ seperti CMS (menu samping, kartu ringkasan, tabel).
   dan dibatasi 3 kali per jam, jadi tidak bisa dipakai untuk membanjiri email orang lain.
 - Petugas (staf dan admin) memakai username dan password, tanpa verifikasi email.
 - Password di-hash `scrypt`; sesi 7 hari di database. Pendaftaran publik selalu menjadi penumpang.
+- Sesi situs dan sesi panel terpisah. Cookie `auth` hanya untuk penumpang (`/api/auth/login`),
+  cookie `ops_auth` hanya untuk staf dan admin (`/api/ops/login`). Izin `book` memakai sesi situs,
+  izin panel memakai sesi panel; keluar dari salah satunya tidak memengaruhi yang lain.
 - Hak akses diperiksa server pada endpoint dan tool. Peran tidak pernah diambil dari isi chat.
 - Gagal login dibatasi per 15 menit: 5 per username dari satu IP, 30 per IP, dan 30 per username
   dari semua IP. Tidak ada batas global, jadi penyerang tidak bisa mengunci login semua orang, dan
@@ -122,8 +157,9 @@ Untuk produksi: `& "$HOME\Documents\fawaz-fly\api\admin.ps1" akun buat NAMA-ADMI
 - Check-in online 24 jam sampai 1 jam sebelum berangkat, hanya lewat tombol dengan pernyataan
   barang bawaan. Setelah check-in, kursi tidak bisa diganti.
 - Boarding pass per penumpang di `/boarding-pass/KODE`, hanya untuk sesi pemilik booking. QR berisi
-  kode booking, kursi, dan token acak, tanpa nama. Petugas memeriksanya dengan
-  `python admin.py verifikasi "teks QR"`. Belum ada pemindai di aplikasi.
+  kode booking, kursi, dan token acak, tanpa nama. Petugas menempelkan teks QR di menu
+  Verifikasi pada `/admin` (atau `python admin.py verifikasi "teks QR"`). Belum ada pemindai
+  kamera di aplikasi.
 - Bagasi tambahan (Rp40.000/kg) dan makanan: agent atau formulir mengusulkan, pengguna membayar
   (simulasi) lewat tombol.
 
@@ -151,8 +187,9 @@ Aturan booking:
 - Pembayaran hanya lewat tombol. Agent tidak punya tool bayar.
 - Nama penumpang diisi di formulir dan tidak dikirim ke model.
 - Kursi pintu darurat tidak bisa ditahan agent dan butuh persetujuan saat bayar.
-- Booking terikat pada sesi browser (cookie, 24 jam). Sesi lain bisa membukanya di `/booking`
-  dengan kode dan nama belakang (maksimal 10 percobaan per sesi dan 200 total per jam).
+- Booking milik akun penumpang (booking lama yang dibuat browser sebelum login dipindahkan ke
+  akun). Sesi lain bisa membukanya di `/booking` dengan kode dan nama belakang (maksimal 10
+  percobaan per sesi dan 200 total per jam).
 - Ganti kursi: diusulkan agent atau formulir, diterapkan hanya lewat tombol konfirmasi, sampai
   1 jam sebelum berangkat. Selisih lebih mahal "dibayar" (simulasi), lebih murah hangus.
 - Pembatalan hanya diajukan; keputusan oleh admin.
@@ -331,6 +368,23 @@ Tes dan evals: `.venv/bin/python -m unittest -v` (di `api/`) dan
 cd "$HOME\Documents\fawaz-fly\api"; .\.venv\Scripts\python -m unittest -v
 ```
 
+108 tes; 3 tes PostgreSQL dilewati jika `FLY_TEST_DATABASE_URL` kosong. Model diganti klien palsu,
+jadi tes tidak memakai kuota Gemini.
+
+## Log
+
+Setiap permintaan API mendapat request ID (dari `x-vercel-id` atau `x-request-id`, atau dibuat
+acak). ID ini dikirim balik di header `X-Request-ID` dan di isi respons error 500, jadi keluhan
+pengguna bisa dicocokkan dengan log.
+
+- Satu baris per permintaan: method, path, status, durasi, pengguna (`#` + 6 karakter ID dan
+  peran), dan IP.
+- Langkah agent: durasi tiap panggilan Gemini, tool yang dipanggil beserta argumen dan ringkasan
+  hasil. Email disamarkan (`uj***@domain`); nama penumpang dan password tidak dicatat.
+- Error HTTP dan validasi (422) dicatat beserta alasannya.
+- Tingkat log diatur lewat `LOG_LEVEL` di `api/.env` (misalnya `DEBUG`); saat unittest, default
+  `CRITICAL` agar keluaran tes bersih.
+
 ## Tes dengan PostgreSQL asli (opsional)
 
 Pakai koneksi **unpooled** dari Neon (bukan yang berakhiran `-pooler`). Tes bekerja di schema
@@ -400,8 +454,16 @@ Catatan:
 | `api/main.py` | Endpoint FastAPI |
 | `api/db.py` | Koneksi SQLite atau PostgreSQL dan skema |
 | `api/seed.py` | Mengisi jadwal ke database |
+| `api/auth.py`, `api/users.py` | Akun, sesi, batas gagal login, skrip akun terminal |
+| `api/ops.py` | Data panel petugas dan log audit |
+| `api/delays.py` | Delay dan jadwal ulang |
+| `api/logs.py` | Request ID dan format log |
 | `web/app/page.tsx` | Halaman chat |
-| `web/components/` | Kartu penerbangan dan peta kursi |
+| `web/app/admin/[[...section]]/page.tsx` | Panel petugas, satu URL per menu |
+| `web/components/` | Kartu penerbangan, peta kursi, panel booking, formulir |
+| `web/components/ops/` | Menu panel petugas |
+| `web/components/FormErrors.tsx` | Validasi formulir saat tombol diklik |
+| `web/lib/url-state.ts` | Filter, pencarian, urutan, dan rentang tanggal di URL |
 
 ## Batasan
 
